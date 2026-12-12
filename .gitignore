@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# dataset - download from Kaggle (see README)
+data/*.csv
+data/*.zip
+
+# Chroma vector database (rebuilt by the indexing script)
+chroma_db/
