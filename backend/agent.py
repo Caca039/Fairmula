@@ -28,7 +28,7 @@ def predict_price(
                                  "Moisturizers, Self Tanners, Sunscreen, Treatments (serums are Treatments)"],
     brand_tier: Annotated[str, "One of: Budget, Affordable, Mid-range, Upper, Luxury"],
 ) -> str:
-    """Predict the market price range of a skincare product, in RM and USD."""
+    """Predict the market price range of a skincare product, in RM and USD, with the main reasons."""
     product = {
         "ingredients": ingredients,
         "size_ml": size_ml,
@@ -47,10 +47,13 @@ def predict_price(
     result = response.json()
     low_rm, high_rm = result["range_myr"]
     low_usd, high_usd = result["range_usd"]
+    #For example: "Brand positioning (Budget): -45.2%"
+    reasons = "; ".join(f"{r['factor']}: {r['effect_percent']:+}%" for r in result["top_reasons"])
     return (
         f"Predicted price: RM{result['predicted_price_myr']:.2f} (USD {result['predicted_price_usd']:.2f}). "
         f"Price range: RM{low_rm:.2f} to RM{high_rm:.2f} (USD {low_usd:.2f} to {high_usd:.2f}). "
         f"Typical error: {result['typical_error_percent']}%. "
+        f"Main reasons, compared with a typical product of RM{result['typical_product_myr']:.2f}: {reasons}. "
         f"Note: {result['note']}"
     )
 
@@ -109,9 +112,10 @@ Tools:
 - Use only the tools that the question needs.
 
 Prices:
-- Give the predicted price and the full range in RM, and say that it is a benchmark from US prices, not a Malaysian market price.
-- If a tool gives no prediction, explain why and do not give a price.
 - If the seller gives a planned price, first say if it is inside, above or below the range, and by how many percent it differs from the predicted price.
+- Give the predicted price and the full range in RM, and say that it is a benchmark from US prices, not a Malaysian market price.
+- Explain the price with the reasons from predict_price. Say that they show patterns in the data, not proof of what customers will pay.
+- If a tool gives no prediction, explain why and do not give a price.
 
 Claims:
 - Give each claim one verdict: Allowed, Needs proof, Not allowed, or Unclear.

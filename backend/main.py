@@ -4,6 +4,7 @@ import json
 import joblib
 import numpy as np
 import pandas as pd
+import shap
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -14,13 +15,25 @@ USD_TO_MYR = float(os.getenv("USD_TO_MYR", "4.40"))
 
 app = FastAPI(title="Fairmula API")
 
-#Load the trained model and its details once, when the server starts 
+#Load the trained model and its details once, when the server starts
 model = joblib.load("model.joblib")
 with open("model_info.json") as f:
     model_info = json.load(f)
 
 #Typical percentage error of the model (it predicts log price, so errors are proportional)
 ERROR_FACTOR = float(np.exp(model_info['mae_log']))
+
+#100 training products. Together they are the "typical product" that SHAP compares with
+background = pd.read_csv("background.csv")[model_info['feature_columns']].astype(float)
+
+
+def predict_log_price(rows):
+    #SHAP sends plain numbers, so put the column names back first
+    return model.predict(pd.DataFrame(rows, columns=model_info['feature_columns']))
+
+
+explainer = shap.Explainer(predict_log_price, shap.maskers.Independent(background, max_samples=100),
+                           algorithm="permutation")
 
 
 #Describe the input that the API expects with limits on the values
@@ -32,7 +45,7 @@ class ProductInput(BaseModel):
 
 
 def build_features(data):
-    #Same steps as Day 3: clean the text, split into ingredients, clean each name
+    #Same steps as in the notebook: clean the text, split into ingredients, clean each name
     text = data.ingredients.strip("[]'.").lower()
     items = re.split(r',\s+(?![^()]*\))', text)
     items = [i.strip(' *.') for i in items]
@@ -59,6 +72,30 @@ def build_features(data):
 
     #Same columns, in the same order, as during training
     return pd.DataFrame([row], columns=model_info['feature_columns'])
+
+
+def explain_price(features, data):
+    #One SHAP value per column: how much it moves the log price up or down
+    np.random.seed(42)  #the same product always gets the same reasons
+    result = explainer(features, max_evals=5 * (2 * features.shape[1] + 1), silent=True)
+    values = pd.Series(result.values[0], index=features.columns)
+
+    #Add the 123 values together into 5 groups that a seller can understand
+    type_columns = [c for c in values.index if c.startswith('secondary_category_')]
+    main_columns = ['brand_level', 'size_ml', 'n_ingredients']
+    groups = {
+        f"Brand positioning ({data.brand_tier})": values['brand_level'],
+        f"Size ({data.size_ml:g} ml)": values['size_ml'],
+        f"Number of ingredients ({features['n_ingredients'].iloc[0]})": values['n_ingredients'],
+        f"Product type ({data.product_type})": values[type_columns].sum(),
+        "Which ingredients it contains": values.drop(type_columns + main_columns).sum(),
+    }
+
+    #Log price -> percent, then keep the 3 strongest reasons
+    reasons = [{"factor": name, "effect_percent": round((float(np.exp(v)) - 1) * 100, 1)}
+               for name, v in sorted(groups.items(), key=lambda g: abs(g[1]), reverse=True)]
+    typical_price = float(np.exp(result.base_values[0]))
+    return typical_price, reasons[:3]
 
 
 @app.get("/model-info")
@@ -94,6 +131,9 @@ def predict(data: ProductInput):
     low = predicted / ERROR_FACTOR
     high = predicted * ERROR_FACTOR
 
+    #Why this price? Compared with a typical product
+    typical_price, reasons = explain_price(features, data)
+
     return {
         "predicted_price_usd": round(predicted, 2),
         "range_usd": [round(low, 2), round(high, 2)],
@@ -101,6 +141,8 @@ def predict(data: ProductInput):
         "range_myr": [round(low * USD_TO_MYR, 2), round(high * USD_TO_MYR, 2)],
         "typical_error_percent": round((ERROR_FACTOR - 1) * 100, 1),
         "brand_tier": data.brand_tier,
+        "typical_product_myr": round(typical_price * USD_TO_MYR, 2),
+        "top_reasons": reasons,
         "note": "Market benchmark from US specialty-retail prices (Sephora, 2023), converted to RM. "
                 "Not a Malaysian market price.",
     }
