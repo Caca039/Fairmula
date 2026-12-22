@@ -7,6 +7,7 @@ import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from rag import ask_rules
 
 load_dotenv()  #reads USD_TO_MYR from the .env file
 USD_TO_MYR = float(os.getenv("USD_TO_MYR", "4.40"))
@@ -103,3 +104,25 @@ def predict(data: ProductInput):
         "note": "Market benchmark from US specialty-retail prices (Sephora, 2023), converted to RM. "
                 "Not a Malaysian market price.",
     }
+
+#Input and output of the question-answering endpoint
+class Question(BaseModel):
+    text: str = Field(min_length=3, max_length=1000, description="A question about cosmetic claims or advertising")
+
+class RuleAnswer(BaseModel):
+    answer: str
+    sources: list[str]
+
+#A quick check that the server is running
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+@app.post("/qa", response_model=RuleAnswer)
+def qa(question: Question):
+    try:
+        return ask_rules(question.text)
+    except Exception as error:
+        #For example, all Gemini models are busy or out of free quota
+        print("QA error:", error)
+        raise HTTPException(status_code=503, detail="The AI service is busy or out of free quota. Please try again later.")

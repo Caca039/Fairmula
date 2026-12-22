@@ -1,0 +1,105 @@
+product_type,verdict,claim,page
+Hair and scalp care products,NOT ALLOWED,Permanently eliminates/stop dandruff,4
+Hair and scalp care products,NOT ALLOWED,Hair loss can be arrested or reversed,4
+Hair and scalp care products,NOT ALLOWED,Restores hair cells,4
+Hair and scalp care products,NOT ALLOWED,Hereditary/hormonal hair loss e.g. Baldness/Alopecia,4
+Hair and scalp care products,NOT ALLOWED,Stimulate/promote hair growth,4
+Hair and scalp care products,NOT ALLOWED,Prevent grey hair,4
+Hair and scalp care products,NOT ALLOWED,Prevent/treat cradle cap/seborrheic dermatitis,4
+Hair and scalp care products,ALLOWED,Control/reduce/prevent dandruff,4
+Hair and scalp care products,ALLOWED,Anti-hair loss/hair fall or treatment/control of hair loss/hair fall (due to physical factor e.g. hair breakage),4
+Hair and scalp care products,ALLOWED,Increase hair volume (due to physical effect of the product e.g. to temporary add volume & body to thin/flat hair),4
+Hair and scalp care products,ALLOWED,Promote healthy hair,4
+Hair and scalp care products,ALLOWED,Helps to strengthen/nourish hair root/hair follicle,4
+Skin product,NOT ALLOWED,"Reference to production of collagen and elastin, inhibition of melanin synthesis, DNA repair, skin metabolism",4
+Skin product,NOT ALLOWED,Reference to blood circulation/Microcirculation,4
+Skin product,NOT ALLOWED,Prevent/reduce/reverse/delay aging process,5
+Skin product,NOT ALLOWED,"Heals, treats or stops acne",5
+Skin product,NOT ALLOWED,Treatment of warts,5
+Skin product,NOT ALLOWED,"Treatment of skin condition e.g. pigmentation, hyperpigmentation, freckles, melasma, acne, fragile capillaries, rosacea",5
+Skin product,NOT ALLOWED,Prevent/treat cellulite,5
+Skin product,NOT ALLOWED,Remove/eliminate scars,5
+Skin product,NOT ALLOWED,"Reference to removal of excess body fluid e.g. draining/drainage, swelling/oedema",5
+Skin product,NOT ALLOWED,"Reference to slim/slimming, Trim/trimming, fat loss, fat burn, inch Loss, body metabolism",5
+Skin product,NOT ALLOWED,"Treatment on compromised skin e.g. bruises, wound, burn",5
+Skin product,NOT ALLOWED,Numbing effect to the skin,5
+Skin product,NOT ALLOWED,"Reference to skin diseases e.g. eczema, psoriasis, atopic dermatitis, vitiligo, varicose vein, rash, prickly heat, nappy rash",5
+Skin product,ALLOWED,Helps to nourishes/rejuvenate/regenerate cell,4
+Skin product,ALLOWED,Stimulate/increase/accelerate skin renewal/increase cell turnover/stimulates epidermal exfoliation/new fresh skin cells/younger looking skin,4
+Skin product,ALLOWED,Slows down/delay signs of aging,5
+Skin product,ALLOWED,Prevent/control/reduce acne/breakout,5
+Skin product,ALLOWED,"Soften/treat hard skin, corn/callous/cracked heel",5
+Skin product,ALLOWED,Prevent/reduce dark spot/acne mark/wrinkle/pigmentation and stretch mark,5
+Skin product,ALLOWED,Reduce/improve appearance of cellulite,5
+Skin product,ALLOWED,Reduce/improve appearance of scar,5
+Skin product,ALLOWED,"Body shaping, reshape, contour, firming",5
+Oral hygiene product,NOT ALLOWED,"Treatment or prevention of dental abscess, gingivitis, gum boils, inflammation, mouth ulcers, periodontitis, periodontal disease, stomatitis, thrush or any oral diseases or infections whitens tetracycline-induced stains",6
+Oral hygiene product,NOT ALLOWED,Gum bleeding,6
+Oral hygiene product,NOT ALLOWED,Reference to pain/ache,6
+Oral hygiene product,NOT ALLOWED,Reference to effect on nerve,6
+Oral hygiene product,NOT ALLOWED,Increase/stimulate saliva production,6
+Oral hygiene product,ALLOWED,To whiten teeth/bleaching,6
+Oral hygiene product,ALLOWED,Prevent gum problems,6
+Oral hygiene product,ALLOWED,Maintain healthy gum,6
+Oral hygiene product,ALLOWED,Relief of sensitive teeth,6
+Oral hygiene product,ALLOWED,Anti-cavity/anti-plaque,6
+Oral hygiene product,ALLOWED,Freshen breath,6
+Oral hygiene product,ALLOWED,Moisturizing,6
+Deodorants & Anti-perspirants,NOT ALLOWED,Completely prevents or stop sweating/perspiration,6
+Deodorants & Anti-perspirants,ALLOWED,Prevent/eliminate body odor,6
+Deodorants & Anti-perspirants,ALLOWED,Reduce sweating,6
+Perfumes/fragrances/colognes,NOT ALLOWED,Aphrodisiac (sexual attraction),6
+Perfumes/fragrances/colognes,NOT ALLOWED,Hormonal attraction,6
+Product containing essential oil/aromatherapy,NOT ALLOWED,"Reference to diseases and illness e.g. insomnia, anxiety, cold, flu, migraine, cough, respiratory problem, Menopause, Period Pain, PMS, Immune system",6
+Product containing essential oil/aromatherapy,NOT ALLOWED,"Effect on mental wellbeing e.g. improve focus, memory enhancer, sleeping disorder, stress/tension relieve",7
+Product containing essential oil/aromatherapy,NOT ALLOWED,to be taken/consumed,7
+Product containing essential oil/aromatherapy,ALLOWED,Calming/relaxing/refreshing/uplifting (must be applied on skin. Claims must be within cosmetic scope),6
+Product containing essential oil/aromatherapy,ALLOWED,Moisturizing/soothing (must be applied on skin. Claims must be within cosmetic scope),6
+Products to assist body massage,NOT ALLOWED,Reference to relieve pain/ache of body/muscle/joint,7
+Products to assist body massage,NOT ALLOWED,"Stomach wind, bloat",7
+Products to assist body massage,NOT ALLOWED,Improve blood circulation,7
+Products to assist body massage,ALLOWED,Calming/relaxing/refreshing/uplifting,7
+Products to assist body massage,ALLOWED,Moisturizing,7
+Feminine/male hygiene products,NOT ALLOWED,Reference to sexual pleasure e.g. tighten vaginal muscle,7
+Feminine/male hygiene products,NOT ALLOWED,Reference to male/female virility/sex drive,7
+Feminine/male hygiene products,NOT ALLOWED,Reference to preserve normal flora,7
+Feminine/male hygiene products,NOT ALLOWED,Reference to infection and inflammation,7
+Feminine/male hygiene products,NOT ALLOWED,To reduce vaginal discharge e.g. leukorrhea,7
+Feminine/male hygiene products,ALLOWED,Deodorizing/remove/reduce smell,7
+Feminine/male hygiene products,ALLOWED,Cleansing,7
+Bust/breast products,NOT ALLOWED,Bust enlargement/volumizing/size,8
+Bust/breast products,NOT ALLOWED,Reduce bust size,8
+Bust/breast products,NOT ALLOWED,To apply and use on cracked/sore nipple,8
+Bust/breast products,ALLOWED,Bust firming/lifting,8
+Bust/breast products,ALLOWED,Prevent cracked nipple,8
+Bust/breast products,ALLOWED,Moisturizing,8
+Sunscreen,NOT ALLOWED,Sunblock,8
+Sunscreen,NOT ALLOWED,Sweat/water proof,8
+Sunscreen,NOT ALLOWED,UV block/cut,8
+Sunscreen,NOT ALLOWED,"References to skin diseases e.g. skin cancer, prevent/reduce the occurrence of cancer",8
+Sunscreen,NOT ALLOWED,"SPF value >50, e.g. SPF 130",8
+Sunscreen,ALLOWED,Water/sweat resistant,8
+Sunscreen,ALLOWED,Prevent sunburn,8
+Sunscreen,ALLOWED,UV filter,8
+Sunscreen,ALLOWED,Protect skin against harmful UVA & UVB rays,8
+Sunscreen,ALLOWED,Prevent sun rays from damaging the skin,8
+Sunscreen,ALLOWED,SPF 50+ (for SPF value more than 50),8
+Depilatories,NOT ALLOWED,Stops/retards/prevents hair growth,8
+Depilatories,ALLOWED,Removes hair,8
+Any cosmetic product,NOT ALLOWED,Antimicrobial,8
+Any cosmetic product,NOT ALLOWED,Disinfectant,8
+Any cosmetic product,NOT ALLOWED,Fungicidal/Virucidal action,8
+Any cosmetic product,NOT ALLOWED,Use of reference to Hadith/Al-Quran/Bible/any religious statement to a cosmetic product,8
+Any cosmetic product,NOT ALLOWED,"Use of supernatural, superstitious elements (e.g. Saka, Sihir, Badi, Penawar)",8
+Any cosmetic product,NOT ALLOWED,"Insect repellent e.g. mozzie lotion, insect bite",9
+Any cosmetic product,NOT ALLOWED,Cosmeceutical/mesotherapy/injection/micro-needling/derma-roller/susuk,9
+Any cosmetic product,NOT ALLOWED,100% protection,9
+Any cosmetic product,NOT ALLOWED,GMP logo/certification,9
+Any cosmetic product,NOT ALLOWED,Approved by Ministry of Health (MOH),9
+Any cosmetic product,NOT ALLOWED,Use of images interpreted to be contrary or offensive to the standard of morality or decency prevailing in the Malaysian society (e.g. indecent images),9
+Any cosmetic product,NOT ALLOWED,"Use of graphic, logo, symbol which refer to internal organ/body part or substance of human origin - Vagina, Growth Factor (e.g. EGF&FGF), Capillary, Lymph, Spleen, Hormone, Nerve",9
+Any cosmetic product,NOT ALLOWED,Use as Gargle,9
+Any cosmetic product,NOT ALLOWED,Medicated,9
+Any cosmetic product,ALLOWED,Antibacterial,8
+Any cosmetic product,ALLOWED,Kills bacteria/germs,8
+Any cosmetic product,ALLOWED,Germ protection,8
