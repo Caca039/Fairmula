@@ -7,7 +7,13 @@ import pandas as pd
 import shap
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
+from pymongo.errors import PyMongoError
+from typing import Literal
+from agent import ask_agent
+from brief import BRIEF_FOLDER
+from db import find_checks
 from rag import ask_rules
 
 load_dotenv()  #reads USD_TO_MYR from the .env file
@@ -168,3 +174,50 @@ def qa(question: Question):
         #For example, all Gemini models are busy or out of free quota
         print("QA error:", error)
         raise HTTPException(status_code=503, detail="The AI service is busy or out of free quota. Please try again later.")
+
+
+#Input and output of the agent endpoint. history = the earlier messages of the chat
+class ChatItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class AgentQuestion(BaseModel):
+    text: str = Field(min_length=3, max_length=5000, description="A question about a product, its price or its claims")
+    history: list[ChatItem] = Field(default=[], description="Earlier messages, oldest first")
+
+
+class AgentAnswer(BaseModel):
+    answer: str
+    tools_used: list[str]
+    brief_file: str | None
+
+
+@app.post("/ask", response_model=AgentAnswer)
+def ask(question: AgentQuestion):
+    #Only the last 10 messages are sent, to save free quota
+    history = [item.model_dump() for item in question.history[-10:]]
+    try:
+        return ask_agent(question.text, history)
+    except Exception as error:
+        #For example, all Gemini models are busy or out of free quota
+        print("Agent error:", error)
+        raise HTTPException(status_code=503, detail="The AI service is busy or out of free quota. Please try again later.")
+
+
+#Earlier checks for the history page
+@app.get("/history")
+def history(product_name: str = ""):
+    try:
+        return find_checks(product_name, limit=20)
+    except PyMongoError:
+        raise HTTPException(status_code=503, detail="The database is not running.")
+
+
+#Download a PDF brief. Only names made by create_brief are accepted, so other files stay private
+@app.get("/briefs/{file_name}")
+def download_brief(file_name: str):
+    path = os.path.join(BRIEF_FOLDER, file_name)
+    if not re.fullmatch(r"\d{8}_\d{6}_[a-z0-9_]+\.pdf", file_name) or not os.path.exists(path):
+        raise HTTPException(status_code=404, detail="This brief was not found.")
+    return FileResponse(path, media_type="application/pdf", filename=file_name)
