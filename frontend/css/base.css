@@ -1,0 +1,294 @@
+/*Shared by all pages: colours, fonts, menu, buttons, verdicts, the glass tube and the footer*/
+
+/*The fonts are saved in the project, so the page also works without internet*/
+@font-face {
+  font-family: "Marcellus";
+  src: url("../fonts/marcellus.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Figtree";
+  src: url("../fonts/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+:root {
+  --ice: #E3E6EB;
+  --petal: #EBD3D6;
+  --dusk: #C6918F;
+  --sand: #DFCEC3;
+  --page: #F6F1F0;
+  --paper: #FFFCFB;       /*solid panels, for text that must be easy to read*/
+  --ink: #3A3340;
+  --soft-ink: #635A68;
+  --line: #E6DAD9;
+  --button: #A8435C;
+  --button-dark: #8F354C;
+
+  /*Verdict colours: the same as in the PDF brief*/
+  --yes: #1E7B45;
+  --proof: #8A5800;
+  --no: #B3261E;
+  --unclear: #5F6368;
+
+  --title-font: "Marcellus", "Times New Roman", serif;
+  --text-font: "Figtree", "Segoe UI", sans-serif;
+  --side: clamp(1.25rem, 4vw, 3rem);     /*empty space left and right of the page*/
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; scroll-padding-top: 6.5rem; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 1.0625rem/1.6 var(--text-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, p, ol, dl, dd { margin: 0; padding: 0; }
+h1, h2, h3, h4 { font: 400 1em/1.1 var(--title-font); font-synthesis: none; text-wrap: balance; }
+h2 { font-size: clamp(2.25rem, 1.5rem + 2.6vw, 3.5rem); }
+h3 { font-size: 1.5rem; line-height: 1.2; }
+p { text-wrap: pretty; }
+img { display: block; }
+a { color: var(--button); text-underline-offset: 0.2em; }
+a:hover { color: var(--button-dark); }
+
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 0.5rem; }
+
+.section { max-width: 75rem; margin-inline: auto; padding: clamp(4.5rem, 10vw, 8rem) var(--side); }
+.section-head { display: grid; gap: 1rem 4rem; margin-bottom: clamp(2rem, 4vw, 3.25rem); }
+.section-head p { max-width: 36rem; color: var(--soft-ink); }
+
+.skip { position: fixed; z-index: 30; left: 1rem; top: -5rem; padding: 0.75rem 1.25rem; background: var(--paper); border-radius: 0.5rem; }
+.skip:focus { top: 1rem; }
+
+
+/*---------- Buttons ----------*/
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0 2rem;
+  border-radius: 99rem;
+  background: var(--button);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 0.75rem 1.75rem -0.75rem rgb(168 67 92 / 0.7);
+  transition: background-color 0.2s;
+}
+.button:hover { background: var(--button-dark); color: #fff; }
+.button:focus-visible { border-radius: 99rem; }
+.button-small { min-height: 2.75rem; padding: 0 1.375rem; font-size: 1rem; box-shadow: none; }
+
+
+/*---------- Frosted glass: only for the menu and a few panels ----------*/
+
+.glass {
+  background: rgb(255 252 251 / 0.42);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow: 0 1.25rem 2.5rem -1.5rem rgb(110 62 66 / 0.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+/*Old browsers can't blur, so they get a nearly solid panel*/
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgb(252 247 246 / 0.95); }
+}
+
+
+/*---------- Menu ----------*/
+
+.brand { font: 400 1.625rem/1 var(--title-font); color: var(--ink); text-decoration: none; }
+a.brand:hover { color: var(--button); }
+
+.menu {
+  position: fixed;
+  z-index: 20;
+  top: 1rem;
+  left: 50%;
+  translate: -50% 0;
+  width: min(75rem - 6rem, 100% - 2rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.5rem 0.5rem 1.625rem;
+  border-radius: 1.875rem;
+}
+.menu-links { display: flex; align-items: center; gap: 0.25rem; }
+.menu-links a:not(.button) {
+  padding: 0.625rem 1rem;
+  border-radius: 99rem;
+  color: var(--ink);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+.menu-links a:not(.button):hover { background: rgb(255 255 255 / 0.6); }
+.menu-links .button { margin-left: 0.75rem; }
+.menu-button { display: none; }
+
+@media (max-width: 52rem) {
+  .menu { flex-wrap: wrap; padding: 0.375rem 0.375rem 0.375rem 1.25rem; border-radius: 1.625rem; }
+  .menu-button {
+    display: block;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: 99rem;
+    background: rgb(255 255 255 / 0.55);
+    color: var(--ink);
+    font: 600 1rem/1 var(--text-font);
+  }
+  .menu-links { display: none; }
+  .menu.is-open { background: rgb(255 252 251 / 0.88); }
+  .menu.is-open .menu-links {
+    display: grid;
+    flex-basis: 100%;
+    padding: 0.5rem 0.875rem 0.875rem 0;
+  }
+  .menu-links a:not(.button) { padding: 0.75rem 0; font-size: 1.125rem; }
+  .menu-links .button { margin: 0.75rem 0 0; }
+}
+
+
+/*---------- Verdicts: always a word, a sign and a colour ----------*/
+
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.875rem 0.3125rem 0.625rem;
+  border-radius: 99rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.verdict::before {
+  content: "";
+  width: 1.125rem;
+  height: 1.125rem;
+  background: currentColor;
+  -webkit-mask: var(--sign) center / contain no-repeat;
+  mask: var(--sign) center / contain no-repeat;
+}
+.verdict-yes { color: var(--yes); background: #E7F3EB; --sign: url("../images/yes.svg"); }
+.verdict-no { color: var(--no); background: #FBEAE8; --sign: url("../images/no.svg"); }
+
+
+/*---------- The glass tube: the fair price range, with a pearl for the planned price ----------*/
+
+/*The five numbers (--low, --high, --price, --from, --to) are written in the HTML.
+  "from" and "to" are the two ends of the price scale*/
+.tube {
+  --scale: calc(var(--to) - var(--from));
+  --at: calc((var(--price) - var(--from)) / var(--scale));
+  --pearl: 2.625rem;
+  position: relative;
+  height: 4rem;
+  margin: 4.5rem 0 3.25rem;
+  color: var(--soft-ink);
+}
+.tube-thread {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  height: 2px;
+  background: linear-gradient(to right, transparent, var(--dusk) 6%, var(--dusk) 94%, transparent);
+}
+.tube-back, .tube-front {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc((var(--low) - var(--from)) / var(--scale) * 100%);
+  width: calc((var(--high) - var(--low)) / var(--scale) * 100%);
+  border-radius: 1rem / 50%;
+}
+.tube-back { background: linear-gradient(to bottom, #EED9D9, #FBF3F1 32%, #F3D9D8 66%, #E3BDBC); opacity: 0.85; }
+.tube-front {
+  border: 1.5px solid rgb(178 134 134 / 0.6);
+  background: linear-gradient(to bottom,
+    rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 30%, rgb(255 255 255 / 0) 72%, rgb(255 255 255 / 0.5) 90%, rgb(255 255 255 / 0.1));
+  box-shadow: 0 1.5rem 1.75rem -1.25rem rgb(150 92 92 / 0.45);
+}
+/*A line of light on the top, and the round opening on the right*/
+.tube-front::before {
+  content: "";
+  position: absolute;
+  inset: 13% 2.25rem auto 1rem;
+  height: 11%;
+  border-radius: 99rem;
+  background: #fff;
+  opacity: 0.95;
+  filter: blur(0.5px);
+}
+.tube-front::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px -1.5px -1.5px auto;
+  width: 2rem;
+  border: 1.5px solid rgb(178 134 134 / 0.6);
+  border-radius: 50%;
+  background: linear-gradient(to right, rgb(214 168 167 / 0.55), rgb(255 250 249 / 0.65) 75%);
+}
+
+/*The carrier is as wide as the scale. Moving it by 50% moves the pearl to the middle of the scale*/
+.tube-carrier {
+  position: absolute;
+  inset: 0;
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 2.6s cubic-bezier(0.3, 0.1, 0.15, 1);
+}
+.tube-carrier.is-waiting { transform: none; }
+.tube-pearl {
+  position: absolute;
+  top: calc(50% - var(--pearl) / 2);
+  left: calc(var(--pearl) / -2);
+  width: var(--pearl);
+  height: var(--pearl);
+  background: url("../images/pearl.webp") center / cover;
+  border-radius: 50%;
+  box-shadow: 0 0.875rem 1rem -0.375rem rgb(120 70 74 / 0.45);
+}
+
+.tube-low, .tube-high, .tube-price { position: absolute; white-space: nowrap; }
+.tube-low { top: calc(100% + 0.75rem); left: calc((var(--low) - var(--from)) / var(--scale) * 100%); }
+.tube-high { top: calc(100% + 0.75rem); right: calc((var(--to) - var(--high)) / var(--scale) * 100%); }
+.tube-price { bottom: calc(100% + 0.5rem); left: calc(var(--at) * 100%); transform: translateX(calc(var(--at) * -100%)); }
+.tube-price b { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 40rem) {
+  .tube { --pearl: 1.375rem; height: 2.5rem; margin: 3.5rem 0 3rem; }
+  .tube-back, .tube-front { border-radius: 0.625rem / 50%; }
+  .tube-front::before { right: 1.25rem; }
+  .tube-front::after { width: 1.125rem; }
+}
+
+
+/*---------- Footer ----------*/
+
+.foot {
+  display: grid;
+  gap: 1rem 4rem;
+  max-width: 75rem;
+  margin-inline: auto;
+  padding: 3.5rem var(--side) 4rem;
+  color: var(--soft-ink);
+  font-size: 0.9375rem;
+}
+.foot div { display: grid; gap: 0.75rem; max-width: 46rem; }
+.foot strong { color: var(--ink); font-weight: 600; }
+@media (min-width: 52rem) { .foot { grid-template-columns: 1fr 2fr; } }
+
+
+/*No smooth scrolling and no sliding for people who prefer less motion*/
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}

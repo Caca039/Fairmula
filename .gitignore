@@ -230,3 +230,5 @@ data/*.zip
 chroma_db/
 
 backend/briefs/
+
+design/

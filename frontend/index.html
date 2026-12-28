@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fairmula: price and claims checker for skincare sellers</title>
+  <meta name="description" content="Fairmula helps skincare sellers in Malaysia. It predicts a price range and checks marketing claims against Malaysian cosmetic rules.">
+  <meta name="theme-color" content="#D9DEE6">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <!--?v=2 is a version number. Make it higher when a file changes, so browsers don't use an old saved copy-->
+  <link rel="stylesheet" href="css/home.css?v=2">
+  <!--This tells the browser where our own copy of Three.js is, and which version of our 3D files to use-->
+  <script type="importmap">
+    { "imports": {
+      "three": "./vendor/three/three.module.js",
+      "./js/scene.js": "./js/scene.js?v=2",
+      "./js/drop.js": "./js/drop.js?v=2"
+    } }
+  </script>
+  <script type="module" src="js/menu.js"></script>
+  <script type="module" src="js/hero.js?v=2"></script>
+  <script type="module" src="js/pearl.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="menu glass">
+    <a class="brand" href="index.html">Fairmula</a>
+    <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu-links">Menu</button>
+    <nav id="menu-links" class="menu-links" aria-label="Main menu">
+      <a href="#how">How it works</a>
+      <a href="#example">Real result</a>
+      <a href="#limits">Limits</a>
+      <a class="button button-small" href="check.html">Check a product</a>
+    </nav>
+  </header>
+
+  <main id="main">
+
+    <!--First screen. The picture is always there. The 3D scene is drawn on top of it if the device is fast enough-->
+    <section class="hero">
+      <picture>
+        <!--For less motion and slow devices: one still drop and its ripples-->
+        <source class="still-drop" media="(prefers-reduced-motion: reduce) and (max-aspect-ratio: 1/1)" srcset="images/drop-tall.webp">
+        <source class="still-drop" media="(prefers-reduced-motion: reduce)" srcset="images/drop-wide.webp">
+        <!--For everybody else: the first moment of the 3D scene-->
+        <source media="(max-aspect-ratio: 1/1)" srcset="images/start-tall.webp">
+        <img class="hero-picture" src="images/start-wide.webp" fetchpriority="high"
+             alt="A glass dropper lets a drop of serum fall into still water at sunset. Next to it floats an open bottle of rose serum.">
+      </picture>
+      <canvas class="hero-canvas" aria-hidden="true"></canvas>
+
+      <!--Each word is separate, because the ripples show the words one after the other-->
+      <h1>
+        <span class="half"><span>Price</span> <span>it</span> <span>fairly.</span></span>
+        <span class="half"><span>Say</span> <span>it</span> <span>safely.</span></span>
+      </h1>
+      <div class="hero-lower">
+        <div class="hero-notes">
+          <p>See a price range based on your ingredients, size and brand.</p>
+          <p>Check your claims against Malaysian cosmetic rules.</p>
+        </div>
+        <div class="hero-action">
+          <a class="button" href="check.html">Check a product</a>
+          <p>For skincare sellers in Malaysia</p>
+          <button class="pause glass" type="button" aria-label="Pause the moving picture" hidden></button>
+        </div>
+      </div>
+    </section>
+
+
+    <!--How it works-->
+    <section id="how" class="how section">
+      <h2>How it works</h2>
+
+      <!--A glass tube that splits into two checks and joins again-->
+      <div class="flow" aria-hidden="true">
+        <svg class="flow-wide" viewBox="0 0 1200 190">
+          <defs>
+            <path id="flow-a" d="M10 95 H320 C390 95 390 35 460 35 H740 C810 35 810 95 880 95 H1120 Q1150 95 1150 125"/>
+            <path id="flow-b" d="M320 95 C390 95 390 155 460 155 H740 C810 155 810 95 880 95"/>
+          </defs>
+          <g class="tube-edge"><use href="#flow-a"/><use href="#flow-b"/></g>
+          <g class="tube-glass"><use href="#flow-a"/><use href="#flow-b"/></g>
+          <g class="tube-serum"><use href="#flow-a"/><use href="#flow-b"/></g>
+          <g class="tube-shine"><use href="#flow-a"/><use href="#flow-b"/></g>
+          <path class="drop" d="M1150 146 c7 10 11 15 11 21 a11 11 0 0 1 -22 0 c0 -6 4 -11 11 -21z"/>
+        </svg>
+        <span class="flow-tag flow-tag-top">Price check</span>
+        <span class="flow-tag flow-tag-low">Claims check</span>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <h3>Describe your product</h3>
+          <p>Enter the ingredients, size, product type and brand positioning. Add your planned price and your claims.</p>
+        </li>
+        <li>
+          <h3>Fairmula runs two checks</h3>
+          <p>A price model predicts a range. An AI agent compares each claim with Malaysian cosmetic rules.</p>
+        </li>
+        <li>
+          <h3>Read the result</h3>
+          <p>See the price range, the main reasons and a verdict for each claim. Save it as a PDF brief.</p>
+        </li>
+      </ol>
+      <svg class="flow-tall" viewBox="0 0 44 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <path id="flow-c" d="M22 2 V92 C22 114 9 108 9 130 V178 C9 200 22 194 22 216 V298"/>
+          <path id="flow-d" d="M22 92 C22 114 35 108 35 130 V178 C35 200 22 194 22 216"/>
+        </defs>
+        <g class="tube-edge"><use href="#flow-c"/><use href="#flow-d"/></g>
+        <g class="tube-glass"><use href="#flow-c"/><use href="#flow-d"/></g>
+        <g class="tube-serum"><use href="#flow-c"/><use href="#flow-d"/></g>
+      </svg>
+    </section>
+
+
+    <!--A real result. All numbers and verdicts come from a check that Fairmula saved on 24 December 2026-->
+    <section id="example" class="example section">
+      <div class="section-head">
+        <h2>A real result</h2>
+        <p>Fairmula made this check on 24 December 2026. The serum is a test product. The numbers and verdicts are exactly what the tool gave.</p>
+      </div>
+
+      <article class="result">
+        <header class="result-head">
+          <h3>Clear Glow Niacinamide Serum</h3>
+          <dl class="facts">
+            <div><dt>Size</dt><dd>30 ml</dd></div>
+            <div><dt>Product type</dt><dd>Treatments</dd></div>
+            <div><dt>Brand positioning</dt><dd>Budget</dd></div>
+            <div><dt>Ingredients</dt><dd>11</dd></div>
+          </dl>
+        </header>
+
+        <div class="price">
+          <div class="price-head">
+            <div>
+              <p class="label">Predicted price range</p>
+              <p class="range">RM50.22 <span>to</span> RM86.52</p>
+              <p class="usd">USD 12.01 to 20.70</p>
+            </div>
+            <p class="position">Above the range</p>
+          </div>
+
+          <!--The glass tube is the price range. The pearl is the planned price.
+              css/base.css works out the places from these five numbers-->
+          <div class="tube" role="img" aria-label="Price scale. The range goes from RM50.22 to RM86.52. The planned price of RM89.00 is just above it."
+               style="--low: 50.22; --high: 86.52; --price: 89; --from: 46; --to: 93">
+            <div class="tube-thread"></div>
+            <div class="tube-back"></div>
+            <div class="tube-carrier"><span class="tube-pearl"></span></div>
+            <div class="tube-front"></div>
+            <span class="tube-low">RM50.22</span>
+            <span class="tube-high">RM86.52</span>
+            <span class="tube-price"><b>RM89.00</b> planned price</span>
+          </div>
+
+          <p class="price-note">The planned price is 35.0% more than the predicted price of RM65.92. The main reason for the low range is the Budget positioning. It lowers the prediction by 64.6% compared with a typical product.</p>
+        </div>
+
+        <div class="claims">
+          <section class="claim">
+            <h4>“Treats acne”</h4>
+            <p class="verdict verdict-no">Not allowed</p>
+            <p>The rule says that “Heals, treats or stops acne” is not allowed.</p>
+            <p class="safer">Safer wording: <strong>“Helps to reduce acne”</strong></p>
+          </section>
+          <section class="claim">
+            <h4>“Reduces dark spots”</h4>
+            <p class="verdict verdict-yes">Allowed</p>
+            <p>The rule says that “Prevent/reduce dark spot” is allowed.</p>
+            <p class="safer">You can keep this wording.</p>
+          </section>
+        </div>
+
+        <footer class="result-foot">
+          <p>Rule source: <a href="https://npra.gov.my/images/Guidelines_Central/Guidelines_on_Cosmetic/Annex_I_part_8-GUIDELINE_FOR_COSMETIC_CLAIMS.pdf">NPRA Guideline for Cosmetic Claims</a>, page 5. Prices are US prices (Sephora, 2023) converted to RM. They are not Malaysian market prices.</p>
+        </footer>
+      </article>
+    </section>
+
+
+    <!--Limits-->
+    <section id="limits" class="limits">
+      <div class="section">
+        <div class="section-head">
+          <h2>Know the limits</h2>
+          <p>Fairmula helps you prepare. You still make the decision.</p>
+        </div>
+        <p class="limit-names" aria-hidden="true"><span>What you get</span><span>What it can’t tell you</span></p>
+        <dl class="limit-list">
+          <div>
+            <dt>A price range from US prices (Sephora, 2023), converted to RM</dt>
+            <dd>It is not a Malaysian market price. Compare it with real prices in Malaysia.</dd>
+          </div>
+          <div>
+            <dt>A range with a typical error of 31.3%</dt>
+            <dd>It is not one exact price. The real price can also be outside the range.</dd>
+          </div>
+          <div>
+            <dt>The main reasons behind the price</dt>
+            <dd>They show patterns in the data. They don’t prove what customers will pay.</dd>
+          </div>
+          <div>
+            <dt>A first check of your claims against NPRA and ASA Malaysia documents</dt>
+            <dd>It is not legal advice, and AI can make mistakes. Check the final wording with NPRA or an expert before you advertise.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+
+    <!--Last call to action-->
+    <section class="closing">
+      <img class="closing-picture" src="images/closing.webp" alt="" loading="lazy">
+      <div class="closing-panel glass">
+        <h2>Check your own product</h2>
+        <p>Have your ingredient list, size, planned price and claims ready. A full check takes 1 to 3 minutes.</p>
+        <a class="button" href="check.html">Check a product</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="brand">Fairmula</p>
+    <div>
+      <p><strong>Guidance only, not legal or financial advice.</strong> Prices are US benchmark prices (Sephora, 2023) converted to RM, not Malaysian market prices.</p>
+      <p>Price data: Sephora Products and Skincare Reviews by Nady Inky, Kaggle, CC BY 4.0. Rules: NPRA and ASA Malaysia documents.</p>
+    </div>
+  </footer>
+</body>
+</html>

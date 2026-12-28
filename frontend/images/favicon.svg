@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><radialGradient id="pearl" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#F3DEDC"/><stop offset=".8" stop-color="#D59F9F"/><stop offset="1" stop-color="#E3E6EB"/></radialGradient></defs>
+  <rect width="64" height="64" rx="16" fill="#A8435C"/>
+  <circle cx="32" cy="28" r="15" fill="url(#pearl)"/>
+  <rect x="14" y="48" width="36" height="4" rx="2" fill="#F6F1F0"/>
+</svg>
