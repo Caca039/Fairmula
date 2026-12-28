@@ -268,7 +268,8 @@ body { background: var(--pink); }
 
 /*---------- Real result ----------*/
 
-.example .sheet { padding: 0; overflow: hidden; }
+/*clip and not hidden: with hidden, the title can't float above the panel when it tilts*/
+.example .sheet { padding: 0; overflow: clip; }
 .example .section-head { margin: 0; padding: clamp(1.75rem, 5vw, 4rem) clamp(1.25rem, 5vw, 4rem) clamp(1.5rem, 4vw, 2.5rem); }
 .result > * { padding: clamp(1.5rem, 4vw, 3rem) clamp(1.25rem, 5vw, 4rem); }
 
@@ -316,6 +317,33 @@ body { background: var(--pink); }
   .limit-list > div { grid-template-columns: 1fr; }
   .limit-names { display: none; }
 }
+
+
+/*---------- Two panels tilt towards the mouse ----------*/
+
+/*js/tilt.js gives the numbers and adds this class. Without the class, the panels are normal and flat*/
+.is-tilting {
+  transform: perspective(var(--eye)) rotateX(var(--turn-x)) rotateY(var(--turn-y)) scale(var(--grow));
+  transform-style: preserve-3d;
+  box-shadow: var(--shadow-x) calc(2.5rem + var(--shadow-y)) 4.5rem -2.5rem rgb(92 84 104 / 0.45);
+  animation: sharp-text 9999999s linear;
+}
+/*Chrome draws a tilted panel as a picture first and then turns it. That makes the text soft.
+  If Chrome thinks the panel will become twice as big, it draws a bigger picture, so the text is sharper.
+  The panel would need months to grow, so nobody can see it*/
+@keyframes sharp-text { to { scale: 2; } }
+/*The light lies on the panel but behind the text, so the text stays dark and easy to read*/
+.is-tilting::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle 46rem at var(--light-x) var(--light-y), rgb(255 255 255 / var(--light)), rgb(198 145 143 / var(--shade)));
+}
+/*The title floats above the panel. Everything else stays flat on it*/
+.is-tilting .section-head { transform-style: preserve-3d; }
+.is-tilting h2 { transform: translateZ(var(--title-up)); }
 
 
 /*---------- Last call to action, and the footer ----------*/

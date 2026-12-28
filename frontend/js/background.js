@@ -109,7 +109,7 @@ const FRAGMENT = `
     float calm = max(under, smoothstep(0.0, 0.04, (p.y - horizon) * view));
     vec2 bend = rippleBend(place) * vec2(1.0, mix(0.35, 1.0, under)) * calm;
     bend.y = -bend.y;
-    vec2 floatPlace = p + bend * 0.3;    //pearls and bubbles bend less, so they stay round
+    vec2 floatPlace = p + bend * 0.3;    //pearls and bubbles bend less, so they wobble but never break
     p += bend;
 
     float depth = p.y - surface;
