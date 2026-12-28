@@ -1,11 +1,12 @@
 //The small chat under the result. The AI gets the check and the earlier messages, so it knows what the question is about.
 import { ask } from "./api.js";
+import { downloadBrief } from "./result.js";
 import { make, showAnswer } from "./text.js";
 
 const SHORTEST = 3, LONGEST = 5000;      //the backend accepts so many characters
 const PROBLEMS = {
   busy: "The AI service is busy, or today’s free quota is used up. Wait a few minutes and send your question again.",
-  offline: "No connection to Fairmula. Check your connection and that the server is running. Then send your question again.",
+  offline: "No connection to Fairmula. Check that the server is running. Then send your question again.",
   input: "This question was not accepted. Change it a little and send it again.",
 };
 
@@ -38,6 +39,16 @@ function setWaiting(waiting) {
   for (const one of examples.children) one.disabled = waiting;
 }
 
+//In the chat, visitors can also ask for a new PDF brief
+function addPdfButton(reply, briefFile) {
+  const download = make("button", "Download this PDF brief", "button button-quiet");
+  const message = make("p", "", "help");
+  download.type = "button";
+  message.setAttribute("role", "status");
+  download.addEventListener("click", () => downloadBrief(briefFile, download, message));
+  reply.append(download, message);
+}
+
 async function send(question) {
   if (question.length < SHORTEST) return showError("Write a question first.");
   if (question.length > LONGEST) return showError(`Your question is too long. Use ${LONGEST} characters at most.`);
@@ -51,9 +62,10 @@ async function send(question) {
   try {
     //The backend reads the last 10 messages. The first two are the check itself, so they must always be there
     const history = [...talk.slice(0, 2), ...talk.slice(2).slice(-8)];
-    const { answer } = await ask(question, history);
+    const { answer, brief_file } = await ask(question, history);
     if (thisChat !== number) return;
     showAnswer(reply, answer);
+    if (brief_file) addPdfButton(reply, brief_file);
     talk.push({ role: "user", content: question }, { role: "assistant", content: answer });
     if (input.value.trim() === question) input.value = "";
   } catch (problem) {
@@ -72,26 +84,28 @@ form.addEventListener("submit", (event) => {
   if (!button.disabled) send(input.value.trim());
 });
 
-//Three example questions that fit this result
-function findExamples({ price_position: position, claims }) {
-  const list = [];
-  if (position) list.push(`Why is my price ${position} the range?`);
-  const wrong = claims.find((item) => item.verdict === "Not allowed");
-  if (wrong) list.push(`What can I say instead of “${wrong.claim}”?`);
-  list.push("How sure is this price range?");
-  return list;
-}
-
-export function startChat(firstMessages, check) {
+//talk = the first question and answer, from the check itself
+export function startChat(firstMessages) {
   number += 1;
   talk = [...firstMessages];
   messages.replaceChildren();
+  input.value = "";
   showError("");
-  examples.replaceChildren(...findExamples(check).map((question) => {
+  setWaiting(false);
+}
+
+//Up to three example questions that fit this result
+export function showExamples(position, claims) {
+  const wrong = claims.find((item) => item.verdict === "Not allowed");
+  const questions = [
+    position && `Why is my price ${position} the range?`,
+    wrong && `What can I say instead of “${wrong.claim}”?`,
+    "How sure is this price range?",
+  ].filter(Boolean);
+  examples.replaceChildren(...questions.map((question) => {
     const example = make("button", question, "example-question");
     example.type = "button";
     example.addEventListener("click", () => send(question));
     return example;
   }));
-  setWaiting(false);
 }

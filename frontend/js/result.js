@@ -1,5 +1,5 @@
-//Puts one finished check on the page. The data has the same shape as one item from /history.
-import { getBrief, USES_SAMPLE_DATA } from "./api.js";
+//Puts the result on the page: first the price from /predict, later the claims from /history.
+import { getBrief } from "./api.js";
 import { copy, make, money, percent, shortMoney, withDocumentNames } from "./text.js";
 import { slidePearl } from "./tube.js";
 
@@ -48,8 +48,18 @@ function drawTube(low, high, planned) {
   return place !== planned && Boolean(planned);        //true = the pearl is not at its real place
 }
 
-function showPrice({ price, planned_price_rm: planned, price_position: position, gap_percent: gap }) {
+//Where the planned price is, and how far it is from the predicted price in percent.
+//The same rule as compare_price in the backend, so the page and the PDF say the same
+export function comparePrice(planned, price) {
+  if (!planned) return { position: null, gap: null };
   const [low, high] = price.range_myr;
+  const position = planned < low ? "below" : planned > high ? "above" : "inside";
+  return { position, gap: (planned - price.predicted_price_myr) / price.predicted_price_myr * 100 };
+}
+
+function showRange(planned, price) {
+  const [low, high] = price.range_myr;
+  const { position, gap } = comparePrice(planned, price);
   find("range").replaceChildren(money(low), " ", make("span", "to"), " ", money(high));
   write("range-usd", `USD ${price.range_usd[0].toFixed(2)} to ${price.range_usd[1].toFixed(2)}`);
   const isFarAway = drawTube(low, high, planned);
@@ -87,11 +97,27 @@ function showReasons(price) {
   }));
 }
 
+//product = the form, price = the answer of /predict
+export function showPrice(product, price) {
+  write("result-title", product.product_name);
+  write("fact-size", `${product.size_ml} ml`);
+  write("fact-type", product.product_type === "Treatments" ? "Treatments (serums)" : product.product_type);
+  write("fact-tier", product.brand_tier);
+  showRange(product.planned_price_rm, price);
+  showReasons(price);
+}
+
 
 /*---------- Claims ----------*/
 
-function showClaims(claims) {
-  find("no-claims").hidden = claims.length > 0;
+//claims = the checked claims from /history, given = how many claims the visitor wrote
+export function showClaims(claims, given) {
+  const amount = (number) => `${number} ${number === 1 ? "claim" : "claims"}`;
+  if (claims.length < given) {           //the AI can forget one, so we say it
+    write("claims-message", `You wrote ${amount(given)}, but the AI agent checked ${claims.length}. Ask about the missing one in the chat below.`);
+  } else {
+    write("claims-message", claims.length ? `Done. Fairmula checked ${amount(claims.length)}.` : "You wrote no claims, so Fairmula only checked the price.");
+  }
   find("claims-result").hidden = claims.length === 0;
   find("claim-rows").replaceChildren(...claims.map((item) => {
     const row = copy("claim-row");
@@ -128,25 +154,28 @@ export async function downloadBrief(fileName, button, message) {
   button.disabled = false;
 }
 
-//The agent can use the same tool more than once. We show every tool one time
-function showSteps(tools) {
+//The agent sends the names of its tools. It can use the same tool more than once. We show every tool one time
+export function showSteps(tools) {
   find("steps").replaceChildren(...[...new Set(tools)].map((tool) => {
     const times = tools.filter((one) => one === tool).length;
     return make("li", (STEPS[tool] ?? `Used the tool “${tool}”.`) + (times > 1 ? ` It did this ${times} times.` : ""));
   }));
+  find("how-checked").hidden = tools.length === 0;
+  find("how-checked").open = false;
 }
 
-export function showResult({ check, tools_used, brief_file }) {
-  find("sample-note").hidden = !USES_SAMPLE_DATA;
-  write("result-title", check.product_name);
-  write("fact-size", `${check.size_ml} ml`);
-  write("fact-type", check.product_type === "Treatments" ? "Treatments (serums)" : check.product_type);
-  write("fact-tier", check.brand_tier);
-  showPrice(check);
-  showReasons(check.price);
-  showClaims(check.claims);
-  showSteps(tools_used);
+export function showPdf(briefFile) {
+  find("save").hidden = false;
   write("download-message", "");
-  find("download").onclick = () => downloadBrief(brief_file, find("download"), find("download-message"));
-  find("result").querySelector("details").open = false;
+  write("pdf-note", "");
+  find("download").onclick = () => downloadBrief(briefFile, find("download"), find("download-message"));
+}
+
+//The AI agent writes the values into the PDF. If it changed something, the PDF has another price than this page. Then we say it
+export function comparePdf(product, price, check) {
+  const [low, high] = check.price.range_myr;
+  const isSame = low === price.range_myr[0] && high === price.range_myr[1] && check.planned_price_rm === product.planned_price_rm;
+  write("pdf-note", isSame ? "" : `The PDF shows other numbers: a range of ${money(low)} to ${money(high)} and `
+    + `${check.planned_price_rm ? `a planned price of ${shortMoney(check.planned_price_rm)}` : "no planned price"}. `
+    + "The AI agent didn’t copy your form exactly. The price on this page uses what you typed.");
 }

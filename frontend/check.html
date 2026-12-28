@@ -11,25 +11,25 @@
   <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <!--?v=7 is a version number. Make it higher when a file changes, so browsers don't use an old saved copy-->
   <link rel="stylesheet" href="css/base.css?v=7">
-  <link rel="stylesheet" href="css/check.css?v=7">
+  <link rel="stylesheet" href="css/check.css?v=8">
   <!--This tells the browser where our own copy of Three.js is, and which version of our files to use-->
   <script type="importmap">
     { "imports": {
       "three": "./vendor/three/three.module.js",
-      "./js/api.js": "./js/api.js?v=7",
+      "./js/api.js": "./js/api.js?v=8",
       "./js/background.js": "./js/background.js?v=7",
-      "./js/chat.js": "./js/chat.js?v=7",
+      "./js/chat.js": "./js/chat.js?v=8",
       "./js/device.js": "./js/device.js?v=7",
-      "./js/result.js": "./js/result.js?v=7",
+      "./js/result.js": "./js/result.js?v=8",
       "./js/ripple.js": "./js/ripple.js?v=7",
-      "./js/sample.js": "./js/sample.js?v=7",
+      "./js/sample.js": "./js/sample.js?v=8",
       "./js/sky.js": "./js/sky.js?v=7",
       "./js/text.js": "./js/text.js?v=7",
       "./js/tube.js": "./js/tube.js?v=7"
     } }
   </script>
   <script type="module" src="js/menu.js"></script>
-  <script type="module" src="js/check.js?v=7"></script>
+  <script type="module" src="js/check.js?v=8"></script>
   <script type="module" src="js/water.js?v=7"></script>
 </head>
 <body>
@@ -145,41 +145,17 @@
     </form>
 
 
-    <!--2. While waiting. The drawing is a still picture for people who prefer less motion-->
-    <section id="waiting" class="sheet waiting" hidden>
-      <svg class="drop-scene" viewBox="0 0 280 230" aria-hidden="true">
-        <defs>
-          <radialGradient id="pool"><stop offset="0" stop-color="#EFD3D3"/><stop offset="0.65" stop-color="#F6E6E4"/><stop offset="1" stop-color="#FFFCFB"/></radialGradient>
-          <linearGradient id="glass-colour"><stop offset="0" stop-color="#EBD9DA"/><stop offset="0.3" stop-color="#FFFFFF"/><stop offset="0.75" stop-color="#F7ECEB"/><stop offset="1" stop-color="#DDBFC0"/></linearGradient>
-          <linearGradient id="serum-colour"><stop offset="0" stop-color="#CF8389"/><stop offset="0.45" stop-color="#EDBDBE"/><stop offset="1" stop-color="#D68F94"/></linearGradient>
-        </defs>
-        <ellipse cx="140" cy="186" rx="138" ry="40" fill="url(#pool)"/>
-        <g class="rings"><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/></g>
-        <path fill="url(#glass-colour)" stroke="#D3B4B3" stroke-width="1.5" d="M122 -4V26C122 42 133 46 133 62V78a7 7 0 0 0 14 0V62C147 46 158 42 158 26V-4Z"/>
-        <path fill="url(#serum-colour)" d="M127 -4V25C127 40 136.5 45 136.5 62V79h7V62C143.5 45 153 40 153 25V-4Z"/>
-        <path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" d="M129.5 2V24"/>
-        <g class="falling-drop">
-          <path fill="url(#serum-colour)" d="M140 78C142 88 151 94 151 104a11 11 0 0 1-22 0C129 94 138 88 140 78Z"/>
-          <ellipse cx="135.5" cy="102" rx="2.3" ry="4.2" fill="#fff" opacity="0.85"/>
-        </g>
-      </svg>
-      <div role="status">
-        <h2 id="waiting-title" tabindex="-1">Please wait</h2>
-        <p><span id="waiting-text">Checking your claims against Malaysian rules.</span> This can take 1 to 3 minutes.</p>
-        <p class="help">Keep this page open. Your form stays as it is.</p>
-      </div>
-      <p class="help time" aria-hidden="true">Time: <span id="waiting-time">0:00</span></p>
-    </section>
+    <!--2. Only for the test links, for example check.html?state=result-->
+    <p id="test-note" class="sheet test-note" tabindex="-1" hidden><strong>Test link.</strong> This is saved example data. The buttons that use the AI are off here. <a href="check.html">Open the real page</a></p>
 
 
-    <!--3. Messages when something goes wrong. The words are in js/check.js-->
+    <!--3. Message when there is no price. The words are in js/check.js-->
     <div id="problems" class="problems" hidden></div>
 
 
-    <!--4. The result. js/result.js puts the data into the empty places-->
+    <!--4. The result. The price comes first, the claims come later. js/result.js puts the data into the empty places-->
     <article id="result" hidden>
       <div class="sheet result">
-        <p id="sample-note" class="sample-note" hidden><strong>Example result.</strong> This page is not connected to the AI yet. It always shows this test serum, also when you enter another product.</p>
         <header class="result-head">
           <h2 id="result-title" tabindex="-1"></h2>
           <dl class="facts">
@@ -187,6 +163,8 @@
             <div><dt>Product type</dt><dd id="fact-type"></dd></div>
             <div><dt>Brand positioning</dt><dd id="fact-tier"></dd></div>
           </dl>
+          <!--Says how far the AI agent is, because the claims are further down the page-->
+          <a id="progress" class="progress" href="#claims-title"></a>
         </header>
 
         <section class="block" aria-labelledby="price-title">
@@ -219,9 +197,34 @@
         </section>
 
         <section class="block" aria-labelledby="claims-title">
-          <h3 id="claims-title">Your claims</h3>
-          <p id="no-claims" hidden>You gave no claims, so Fairmula only checked the price.</p>
-          <div id="claims-result">
+          <h3 id="claims-title" tabindex="-1">Your claims</h3>
+          <!--While the AI agent works. The drawing is a still picture for people who prefer less motion-->
+          <div id="waiting" class="waiting" hidden>
+            <svg class="drop-scene" viewBox="0 0 280 230" aria-hidden="true">
+              <defs>
+                <radialGradient id="pool"><stop offset="0" stop-color="#EFD3D3"/><stop offset="0.65" stop-color="#F6E6E4"/><stop offset="1" stop-color="#FFFCFB"/></radialGradient>
+                <linearGradient id="glass-colour"><stop offset="0" stop-color="#EBD9DA"/><stop offset="0.3" stop-color="#FFFFFF"/><stop offset="0.75" stop-color="#F7ECEB"/><stop offset="1" stop-color="#DDBFC0"/></linearGradient>
+                <linearGradient id="serum-colour"><stop offset="0" stop-color="#CF8389"/><stop offset="0.45" stop-color="#EDBDBE"/><stop offset="1" stop-color="#D68F94"/></linearGradient>
+              </defs>
+              <ellipse cx="140" cy="186" rx="138" ry="40" fill="url(#pool)"/>
+              <g class="rings"><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/></g>
+              <path fill="url(#glass-colour)" stroke="#D3B4B3" stroke-width="1.5" d="M122 -4V26C122 42 133 46 133 62V78a7 7 0 0 0 14 0V62C147 46 158 42 158 26V-4Z"/>
+              <path fill="url(#serum-colour)" d="M127 -4V25C127 40 136.5 45 136.5 62V79h7V62C143.5 45 153 40 153 25V-4Z"/>
+              <path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" d="M129.5 2V24"/>
+              <g class="falling-drop">
+                <path fill="url(#serum-colour)" d="M140 78C142 88 151 94 151 104a11 11 0 0 1-22 0C129 94 138 88 140 78Z"/>
+                <ellipse cx="135.5" cy="102" rx="2.3" ry="4.2" fill="#fff" opacity="0.85"/>
+              </g>
+            </svg>
+            <div role="status">
+              <p class="waiting-text"><span id="waiting-text">Checking your claims against Malaysian rules.</span> This can take 1 to 3 minutes.</p>
+              <p class="help">Keep this page open. You can read your price above.</p>
+            </div>
+            <p class="help time" aria-hidden="true">Time: <span id="waiting-time">0:00</span></p>
+          </div>
+          <p id="claims-message" role="status"></p>
+          <div id="claims-problem" role="alert"></div>
+          <div id="claims-result" hidden>
             <!--The roles keep it a table for screen readers, also when the CSS shows it as cards on a phone-->
             <table class="claims-table" role="table" aria-labelledby="claims-title">
               <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Claim</th><th role="columnheader" scope="col">Verdict</th><th role="columnheader" scope="col">Rule</th><th role="columnheader" scope="col">Safer wording</th></tr></thead>
@@ -237,21 +240,25 @@
           </div>
         </section>
 
-        <section class="block" aria-labelledby="save-title">
+        <section id="save" class="block" aria-labelledby="save-title" hidden>
           <h3 id="save-title">Save this result</h3>
           <button id="download" class="button" type="button">Download PDF brief</button>
           <p id="download-message" class="help" role="status"></p>
-          <details class="how-checked">
+          <p id="pdf-note" class="pdf-note"></p>
+        </section>
+
+        <div class="block">
+          <details id="how-checked" class="how-checked" hidden>
             <summary>How Fairmula checked this</summary>
             <ol id="steps"></ol>
             <p class="help">The AI agent chooses the steps. The numbers come from the price model, not from the AI.</p>
           </details>
           <p class="disclaimer"><strong>Guidance only, not legal or financial advice.</strong> Prices are US benchmark prices (Sephora, 2023) converted to RM, not Malaysian market prices. Check the final wording with NPRA or an expert before you advertise.</p>
-        </section>
+        </div>
       </div>
 
       <!--5. The small chat, see js/chat.js-->
-      <section class="sheet chat" aria-labelledby="chat-title">
+      <section id="chat" class="sheet chat" aria-labelledby="chat-title" hidden>
         <h2 id="chat-title">Ask a question about this result</h2>
         <div id="examples" class="examples" role="group" aria-label="Example questions"></div>
         <ol id="messages" class="messages" role="log" aria-label="Your questions and the answers"></ol>
@@ -297,12 +304,12 @@
     <tr role="row"><th role="rowheader" scope="row" data-label="Claim"></th><td role="cell" data-label="Verdict"><span class="verdict"></span></td><td role="cell" data-label="Rule"></td><td role="cell" data-label="Safer wording"></td></tr>
   </template>
   <template id="problem">
-    <section class="sheet problem">
-      <h2 tabindex="-1"></h2>
+    <section class="problem">
+      <h3 tabindex="-1"></h3>
       <p class="problem-text"></p>
       <div class="problem-answer" hidden></div>
       <p class="problem-details help" hidden></p>
-      <div class="problem-actions"><button class="button" type="button"></button><p class="help" role="status"></p></div>
+      <button class="button" type="button"></button>
     </section>
   </template>
 </body>

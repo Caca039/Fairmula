@@ -7,6 +7,7 @@ import pandas as pd
 import shap
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pymongo.errors import PyMongoError
@@ -20,6 +21,14 @@ load_dotenv()  #reads USD_TO_MYR from the .env file
 USD_TO_MYR = float(os.getenv("USD_TO_MYR", "4.40"))
 
 app = FastAPI(title="Fairmula API")
+
+#Only our own website may call this API from a browser
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:5500", "http://localhost:5500"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 #Load the trained model and its details once, when the server starts
 model = joblib.load("model.joblib")

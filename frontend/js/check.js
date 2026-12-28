@@ -1,9 +1,9 @@
-//The "Check a product" page: reads the form, finds mistakes, asks api.js for the check, and shows
-//the waiting message, an error message or the result.
-import { checkProduct, writeQuestion } from "./api.js";
-import { startChat } from "./chat.js";
-import { downloadBrief, showResult } from "./result.js";
-import { EXAMPLE, EXAMPLE_RESULT } from "./sample.js";
+//The "Check a product" page: reads the form, finds mistakes, and starts one check.
+//A check has two parts. They start together: /predict gives the price at once, /ask checks the claims in 1 to 3 minutes.
+import { askForBrief, findCheck, predictPrice, writeQuestion } from "./api.js";
+import { showExamples, startChat } from "./chat.js";
+import { comparePdf, comparePrice, showClaims, showPdf, showPrice, showSteps } from "./result.js";
+import { EXAMPLE, EXAMPLE_CLAIMS, EXAMPLE_PRICE, EXAMPLE_TOOLS } from "./sample.js";
 import { copy, showAnswer } from "./text.js";
 
 const MOST_CLAIMS = 5;
@@ -164,7 +164,7 @@ function addClaim(text = "") {
 /*---------- Never lose typed text ----------*/
 
 //The browser remembers the form, so a reload doesn't delete it. Test links don't change the saved form
-const testState = new URLSearchParams(window.location.search).get("state");
+const testState = ["loading", "error", "result"].find((name) => name === new URLSearchParams(window.location.search).get("state"));
 function saveDraft() {
   if (testState) return;
   try { sessionStorage.setItem(DRAFT, JSON.stringify(readForm())); } catch { /*some browsers don't allow it*/ }
@@ -193,11 +193,19 @@ find("undo-example").addEventListener("click", () => {
 });
 
 
-/*---------- Waiting, problems and result: only one of them is visible ----------*/
+/*---------- Waiting ----------*/
 
-function showOnly(id) {
-  for (const one of ["waiting", "problems", "result"]) find(one).hidden = one !== id;
+//The button is off while the backend works. So one click never starts two checks
+function setBusy(busy) {
+  sendButton.disabled = busy;
+  sendButton.textContent = busy ? "Checking…" : "Check this product";
+  find("form-message").textContent = busy ? "Working out your price. This takes a few seconds." : "A full check takes 1 to 3 minutes.";
 }
+
+const setTitle = (text) => { document.title = `${text} | Fairmula`; };      //visitors in another tab can see it
+const setProgress = (text) => { find("progress").textContent = text; };     //the link at the top of the result
+
+const DONE = "The full result is ready. See your claims and the PDF";
 
 //Goes to the new part of the page. Screen readers read the title
 function goTo(title) {
@@ -206,70 +214,83 @@ function goTo(title) {
 }
 
 let clock = null;
-function setWaiting(waiting) {
-  sendButton.disabled = waiting;
-  sendButton.textContent = waiting ? "Checking…" : "Check this product";
-  clearInterval(clock);
-  if (!waiting) return;
+function showClaimsWaiting(hasClaims) {
+  find("waiting-text").textContent = hasClaims ? "Checking your claims against Malaysian rules." : "Making your PDF brief.";
   const start = Date.now();
   const showTime = () => {
     const seconds = Math.floor((Date.now() - start) / 1000);
     find("waiting-time").textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   };
   showTime();
+  clearInterval(clock);
   clock = setInterval(showTime, 1000);
+  find("waiting").hidden = false;
+  setProgress("The AI agent is still working. See the progress");
 }
 
-function showWaiting(hasClaims) {
-  find("waiting-text").textContent = hasClaims ? "Checking your claims against Malaysian rules." : "Working out your price range.";
-  setWaiting(true);
-  showOnly("waiting");
-  document.title = "Checking… | Fairmula";
-  goTo(find("waiting-title"));
+//Hides everything that comes from the AI agent, so an old answer never stands next to a new price
+function clearClaims() {
+  clearInterval(clock);
+  for (const id of ["waiting", "claims-result", "save", "how-checked", "chat"]) find(id).hidden = true;
+  find("claims-message").textContent = "";
+  find("claims-problem").replaceChildren();
 }
 
-const again = { words: "Try again", run: () => form.requestSubmit() };
-const toForm = { words: "Go to the form", run: () => { form.scrollIntoView(); find("product_name").focus({ preventScroll: true }); } };
+
+/*---------- Messages when something goes wrong ----------*/
+
+const TO_FORM = "Go to the form", AGAIN = "Try again";
 const PROBLEMS = {
   input: {
     title: "Some information was not accepted",
-    text: "Nothing is lost, your form is still there. Check the product type, the size and the ingredients. Then press “Check this product” again.",
-    action: toForm,
+    why: "The server can’t use one of your answers.",
+    next: "Check the product type, the size and the ingredients. Then press “Check this product” again.",
+    button: TO_FORM,
   },
   busy: {
     title: "The AI service is busy",
-    text: "It has too much work now, or today’s free quota is used up. Your form is still there. Wait a few minutes and try again. If it still doesn’t work, try again tomorrow.",
-    action: again,
+    why: "It has too much work now, or today’s free quota is used up.",
+    next: "Wait a few minutes and try again. If it still doesn’t work, try again tomorrow.",
+    button: AGAIN,
   },
   offline: {
     title: "No connection to Fairmula",
-    text: "This page can’t reach the Fairmula server. Your form is still there. Check your internet connection and that the server is running. Then try again.",
-    action: again,
+    why: "This page can’t reach the Fairmula server.",
+    next: "Check that the server is running. Then try again.",
+    button: AGAIN,
   },
   database: {
-    title: "Your PDF is ready, but the result can’t be shown here",
-    text: "The database is off, so this page can’t load the price and the claims. The PDF brief has the full result. Download it now, and turn the database on before your next check.",
-    action: { words: "Download PDF brief", run: ({ brief_file }, button, message) => downloadBrief(brief_file, button, message) },
+    title: "The database is off",
+    why: "The check is finished, but the claims can’t be loaded.",
+    next: "Turn the database on and load the claims again. The PDF brief also has all verdicts.",
+    button: "Load the claims again",
+  },
+  unsaved: {
+    title: "The verdicts are only in the PDF",
+    why: "The PDF brief is ready, but the check is not in the database. Maybe the database was off.",
+    next: "Download the PDF brief below. It has all verdicts.",
   },
   unfinished: {
-    title: "The check is not finished",
-    text: "The AI agent made no PDF brief. Read its answer, change your form if you need to, and try again.",
-    action: toForm,
+    title: "The AI agent made no PDF brief",
+    why: "So there is no claims table. You can read its answer here.",
+    next: "Reply in the chat below, or try again.",
+    button: AGAIN,
   },
   broken: {
     title: "Something went wrong on the server",
-    text: "Your form is still there. Wait a few minutes and try again.",
-    action: again,
+    why: "This is not your mistake.",
+    next: "Wait a few minutes and try again.",
+    button: AGAIN,
   },
 };
 
-//problem = an error from api.js: { type, details, brief_file }
-function makeProblem(problem) {
-  const { title, text, action } = PROBLEMS[problem.type] ?? PROBLEMS.broken;
+//problem = an error from api.js: { type, details }. kept = what the visitor still has. run = what the button does
+function makeProblem(problem, kept, run) {
+  const { title, why, next, button: words } = PROBLEMS[problem.type] ?? PROBLEMS.broken;
   const box = copy("problem");
   const part = (name) => box.querySelector(name);
-  part("h2").textContent = title;
-  part(".problem-text").textContent = text;
+  part("h3").textContent = title;
+  part(".problem-text").textContent = [why, kept, next].join(" ");
   if (problem.answer) {
     part(".problem-answer").hidden = false;
     showAnswer(part(".problem-answer"), problem.answer);
@@ -278,51 +299,124 @@ function makeProblem(problem) {
     part(".problem-details").hidden = false;
     part(".problem-details").textContent = `Message from the server: ${problem.details}`;
   }
-  const button = part("button");
-  button.textContent = action.words;
-  button.addEventListener("click", () => action.run(problem, button, part(".problem-actions p")));
+  part("button").hidden = !words;
+  part("button").textContent = words ?? "";
+  part("button").addEventListener("click", words === TO_FORM ? goToForm : run);
   return box;
 }
 
-function showProblems(problems) {
-  find("problems").replaceChildren(...problems.map(makeProblem));
-  showOnly("problems");
-  document.title = "Check a product | Fairmula";
-  goTo(find("problems").querySelector("h2"));
+function goToForm() {
+  form.scrollIntoView();
+  find("product_name").focus({ preventScroll: true });
 }
 
-function showFinished(result) {
-  if (!result.check) return showProblems([{ type: "unfinished", answer: result.answer }]);
-  showOnly("result");
-  showResult(result);
-  startChat(result.talk, result.check);
-  document.title = "Your result is ready | Fairmula";       //visitors in another tab can see it
-  goTo(find("result-title"));
+//No price: the message stands alone under the form
+function showPriceProblems(problems) {
+  find("problems").replaceChildren(...problems.map((problem) => {
+    const box = makeProblem(problem, "Your form is still there.", () => form.requestSubmit());
+    box.classList.add("sheet");
+    return box;
+  }));
+  find("problems").hidden = false;
 }
+
+//No claims: the message stands in the place of the table, and the price stays
+function showClaimsProblem(problem, run) {
+  if (!problem.type) console.error(problem);        //a mistake in our own code
+  find("claims-problem").replaceChildren(makeProblem(problem, "Your price above is still correct.", run));
+  setTitle("The claims are not ready");
+  setProgress("The claims are not ready. See why");
+}
+
+
+/*---------- One check ----------*/
+
+async function startCheck(product) {
+  setBusy(true);
+  setTitle("Checking…");
+  find("problems").hidden = find("result").hidden = true;
+  const agent = askForBrief(product);       //starts now, and checkClaims waits for it
+  agent.catch(() => {});                    //checkClaims shows its problems
+  let price;
+  try {
+    price = await predictPrice(product);
+    showPrice(product, price);
+  } catch (error) {
+    if (!error.type) console.error(error);
+    setBusy(false);
+    setTitle("Check a product");
+    showPriceProblems([error]);
+    return goTo(find("problems").querySelector("h3"));
+  }
+  find("result").hidden = false;
+  const claims = checkClaims(product, price, agent);
+  goTo(find("result-title"));
+  await claims;
+}
+
+//agent = the running question to /ask. "Try again" starts only this part again, because the price is already there
+async function checkClaims(product, price, agent) {
+  clearClaims();
+  showClaimsWaiting(product.claims.length > 0);
+  find("form-message").textContent = "Your price is ready. The claims take 1 to 3 minutes.";
+  const { position } = comparePrice(product.planned_price_rm, price);
+  try {
+    const reply = await agent;
+    clearClaims();
+    showSteps(reply.tools_used);
+    startChat(reply.talk);
+    showExamples(position, []);
+    find("chat").hidden = false;
+    if (reply.brief_file) await loadClaims(product, price, reply.brief_file);
+    else showClaimsProblem({ type: "unfinished", answer: reply.answer }, askAgain);
+  } catch (error) {
+    clearClaims();
+    showClaimsProblem(error, askAgain);
+  }
+  setBusy(false);
+
+  function askAgain() {
+    setBusy(true);
+    setTitle("Checking…");
+    checkClaims(product, price, askForBrief(product));
+    goToClaims();
+  }
+}
+
+//The verdicts come from the saved check with the same PDF name. This needs no AI
+async function loadClaims(product, price, briefFile) {
+  showPdf(briefFile);
+  try {
+    const check = await findCheck(briefFile);
+    find("claims-problem").replaceChildren();
+    showClaims(check.claims, product.claims.length);
+    setProgress(DONE);
+    comparePdf(product, price, check);
+    showExamples(comparePrice(product.planned_price_rm, price).position, check.claims);
+    setTitle("Your result is ready");
+  } catch (error) {
+    showClaimsProblem(error, async () => {
+      await loadClaims(product, price, briefFile);
+      goToClaims();
+    });
+  }
+}
+
+//After "Try again" the button is gone, so the keyboard needs a new place
+const goToClaims = () => find("claims-title").focus({ preventScroll: true });
 
 
 /*---------- Start ----------*/
 
-form.addEventListener("submit", async (event) => {
+form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (sendButton.disabled) return;
   const values = readForm();
   const mistakes = findMistakes(values);
   showMistakes(mistakes);
   const first = FIELDS.find((name) => mistakes[name]);
-  if (first) return (first === "brand_tier" ? form.elements.brand_tier[0] : find(first)).focus();
-
-  const product = makeProduct(values);
-  showWaiting(product.claims.length > 0);
-  try {
-    const result = await checkProduct(product);
-    setWaiting(false);
-    showFinished(result);
-  } catch (error) {
-    if (!error.type) console.error(error);      //a mistake in our own code
-    setWaiting(false);
-    showProblems([error]);
-  }
+  if (first) (first === "brand_tier" ? form.elements.brand_tier[0] : find(first)).focus();
+  else startCheck(makeProduct(values));
 });
 
 //A full check takes minutes, so the Enter key in a text box must not start it. In a claim box it adds the next box
@@ -351,14 +445,30 @@ find("add-claim").addEventListener("click", () => {
 
 fillForm({ product_name: "", product_type: "", size_ml: "", ingredients: "", planned_price_rm: "", brand_tier: "", claims: [], ...(testState ? EXAMPLE : readDraft()) });
 
-sendButton.disabled = false;
+sendButton.disabled = Boolean(testState);
 
-//Test links: check.html?state=loading, ?state=error and ?state=result
-if (testState === "loading") showWaiting(true);
-if (testState === "error") {
-  showProblems([
-    { type: "input", details: "size_ml: Input should be less than or equal to 1000" }, { type: "busy" }, { type: "offline" },
-    { type: "database", brief_file: EXAMPLE_RESULT.brief_file },
-  ]);
+//Test links: check.html?state=loading, ?state=error and ?state=result.
+//They show saved example data. All buttons that call the backend are off, so a test link never uses the free quota
+if (testState) {
+  const product = makeProduct(EXAMPLE);
+  find("test-note").hidden = false;
+  if (testState === "error") {
+    const details = "size_ml: Input should be less than or equal to 1000";
+    showPriceProblems([{ type: "input", details }, { type: "busy" }, { type: "offline" }, { type: "database" }]);
+  } else {
+    find("result").hidden = false;
+    showPrice(product, EXAMPLE_PRICE);
+    clearClaims();
+    if (testState === "loading") showClaimsWaiting(true);
+    else {
+      showClaims(EXAMPLE_CLAIMS, 2);
+      setProgress(DONE);
+      showSteps(EXAMPLE_TOOLS);
+      showPdf("");
+      showExamples("above", EXAMPLE_CLAIMS);
+      find("chat").hidden = false;
+    }
+  }
+  for (const one of document.querySelectorAll("#problems button, #result button, #chat-text")) one.disabled = true;
+  goTo(find("test-note"));
 }
-if (testState === "result") showFinished(EXAMPLE_RESULT);

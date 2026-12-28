@@ -1,9 +1,4 @@
 //All calls to the backend are in this file. The other files never use the address themselves.
-import { sampleReply } from "./sample.js";
-
-//true = the page shows saved example data and never calls the backend.
-//To connect the page: start the backend and change this to false
-export const USES_SAMPLE_DATA = true;
 
 //Where the backend is running
 const API_ADDRESS = "http://127.0.0.1:8000";
@@ -12,7 +7,7 @@ const LONGEST_WAIT = 5 * 60 * 1000;     //milliseconds. A check takes 1 to 3 min
 
 //One kind of error for the whole page. check.js has a message for every type:
 //"input" = the backend didn't accept the answers, "busy" = the AI service, "offline" = no connection,
-//"database" = MongoDB is off, "missing" = the PDF is gone, "broken" = something else
+//"database" = MongoDB is off, "unsaved" = the check is not in the database, "missing" = the PDF is gone, "broken" = something else
 export class ApiError extends Error {
   constructor(type, details = "") {
     super(details || type);
@@ -28,9 +23,11 @@ function readDetails(detail) {
   return detail.map((item) => `${item.loc?.at(-1) ?? "input"}: ${item.msg}`).join(". ");
 }
 
+//After a crash in the backend, the browser also says "no connection". So we ask if the backend is still running
+const isRunning = () => fetch(`${API_ADDRESS}/health`).then((reply) => reply.ok, () => false);
+
 //Sends one request and returns the reply. "send" is the data for the backend. Without it, we only ask for something
 async function call(path, send) {
-  if (USES_SAMPLE_DATA) return sampleReply(path, send);
   let reply;
   try {
     reply = await fetch(API_ADDRESS + path, {
@@ -40,7 +37,8 @@ async function call(path, send) {
       signal: AbortSignal.timeout(LONGEST_WAIT),
     });
   } catch (error) {
-    throw new ApiError(error.name === "TimeoutError" ? "busy" : "offline");
+    if (error.name === "TimeoutError") throw new ApiError("busy");
+    throw new ApiError(await isRunning() ? "broken" : "offline");
   }
   if (reply.ok) return reply;
   const { detail } = await reply.json().catch(() => ({}));
@@ -53,13 +51,23 @@ async function call(path, send) {
 
 /*---------- One function for each endpoint ----------*/
 
-//history = the earlier messages: [{ role: "user" or "assistant", content }]. Gives { answer, tools_used, brief_file }
+//The price model. No AI, so it answers in a few seconds
+export async function predictPrice({ ingredients, size_ml, product_type, brand_tier }) {
+  return (await call("/predict", { ingredients, size_ml, product_type, brand_tier })).json();
+}
+
+//The AI agent. history = the earlier messages: [{ role: "user" or "assistant", content }].
+//Gives { answer, tools_used, brief_file }
 export async function ask(text, history = []) {
   return (await call("/ask", { text, history })).json();
 }
 
-export async function getHistory(productName = "") {
-  return (await call(`/history?product_name=${encodeURIComponent(productName)}`)).json();
+//The saved check that belongs to one PDF brief. The verdicts come from here, never from the text of the AI
+export async function findCheck(briefFile) {
+  const checks = await (await call("/history")).json();
+  const check = checks.find((item) => item.brief_file === briefFile);
+  if (!check) throw new ApiError("unsaved");
+  return check;
 }
 
 //Gives the PDF as a file
@@ -68,41 +76,26 @@ export async function getBrief(fileName) {
 }
 
 
-/*---------- One full check ----------*/
+/*---------- The form as one text ----------*/
 
-//The agent reads normal text, so the form becomes one text that asks for a PDF brief
+//The agent reads normal text. This text asks it to check every claim and to create a PDF brief
 export function writeQuestion(product) {
   const claims = product.claims.map((claim, i) => `${i + 1}. ${claim}`);
   return [
-    "Please check this product and create a PDF brief.",
+    "Please check this product and every marketing claim in the list. Then create a PDF brief. Use the values exactly as I wrote them.",
     `Product name: ${product.product_name}`,
-    `Product type: ${product.product_type}`,
     `Size: ${product.size_ml} ml`,
+    `Product type: ${product.product_type}`,
     `Brand positioning: ${product.brand_tier}`,
-    `Ingredients: ${product.ingredients}`,
     `Planned price: ${product.planned_price_rm ? `RM${product.planned_price_rm}` : "not given"}`,
+    `Ingredients: ${product.ingredients}`,
     claims.length ? `Marketing claims:\n${claims.join("\n")}` : "Marketing claims: none",
   ].join("\n");
 }
 
-//Two steps: 1. the agent checks the product and makes the PDF. 2. We get the saved check with the same PDF name.
-//The numbers and verdicts come from the saved check, not from the text of the AI
-export async function checkProduct(product) {
+//Also gives "talk": the first two messages of the chat, so the agent later knows which product we mean
+export async function askForBrief(product) {
   const question = writeQuestion(product);
-  const { answer, tools_used, brief_file } = await ask(question);
-  const talk = [{ role: "user", content: question }, { role: "assistant", content: answer }];
-  if (!brief_file) return { check: null, answer, tools_used, brief_file, talk };
-
-  let check;
-  try {
-    check = (await getHistory()).find((item) => item.brief_file === brief_file);
-  } catch (error) {
-    if (error.type !== "database") throw error;
-  }
-  if (!check) {                         //the PDF is ready, but the check was not saved
-    const error = new ApiError("database");
-    error.brief_file = brief_file;
-    throw error;
-  }
-  return { check, answer, tools_used, brief_file, talk };
+  const reply = await ask(question);
+  return { ...reply, talk: [{ role: "user", content: question }, { role: "assistant", content: reply.answer }] };
 }
