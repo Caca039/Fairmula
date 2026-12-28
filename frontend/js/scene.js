@@ -1,9 +1,10 @@
 //Builds the 3D picture of the home page: sky, still water, serum bottle and pearls.
-//The dropper, the drop and the ripples come from drop.js. The sunset colours come from sky.js.
+//The dropper and the drop come from drop.js, the ripples from ripple.js, the sunset colours from sky.js.
 //home.js decides if this file is used. If not, the visitor sees a normal picture.
 import * as THREE from "three";
 import { Reflector } from "../vendor/three/Reflector.js";
-import { createDrop, glassEdge, RIPPLES } from "./drop.js";
+import { createDrop, glassEdge } from "./drop.js";
+import { createRippleMap, RIPPLE } from "./ripple.js";
 import { NOISE, SUNSET, sunsetColours } from "./sky.js";
 
 const TURN_SECONDS = 50;    //time for one full turn of the bottle
@@ -47,28 +48,29 @@ const WATER = {
     color: { value: null },           //the water's own colour
     time: { value: 0 },
     floating: { value: [] },          //the pearls that touch the water: x, z, size
-    ripples: { value: null },         //the ripples of the drops and the mouse, from drop.js
-    rippleSizes: { value: null },
+    rippleMap: { value: null },       //the ripples of the mouse and the drops, from ripple.js
+    rippleStep: { value: null },
   },
   vertexShader: `
     uniform mat4 textureMatrix;
-    varying vec4 vMirror;
+    varying vec4 vMirror, vScreen;
     varying vec3 vWorld;
     void main() {
       vMirror = textureMatrix * vec4(position, 1.0);
       vec4 world = modelMatrix * vec4(position, 1.0);
       vWorld = world.xyz;
-      gl_Position = projectionMatrix * viewMatrix * world;
+      vScreen = projectionMatrix * viewMatrix * world;
+      gl_Position = vScreen;
     }`,
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform vec3 color;
     uniform float time;
     uniform vec3 floating[5];
-    varying vec4 vMirror;
+    varying vec4 vMirror, vScreen;
     varying vec3 vWorld;
     ${NOISE}
-    ${RIPPLES}
+    ${RIPPLE}
     void main() {
       vec2 p = vWorld.xz;
       //Slow, small waves move the mirror picture a little
@@ -80,10 +82,14 @@ const WATER = {
         float gap = length(away) - floating[i].z * 0.8;
         wave += normalize(away) * sin(gap * 34.0 - time * 1.6) * exp(-abs(gap) * 5.0) * 0.5;
       }
-      vec2 ring = rippleWave(p);
-      wave += ring * 2.2;
       float near = 1.0 - smoothstep(6.0, 34.0, length(cameraPosition - vWorld));
       vec2 place = vMirror.xy / vMirror.w + wave * near * vec2(0.006, 0.022);
+      //The ripples shift the mirror picture. We see this water from the side, so they move it less up and down.
+      //At the horizon the water stays calm
+      vec3 toCamera = normalize(cameraPosition - vWorld);
+      vec2 screen = vScreen.xy / vScreen.w * 0.5 + 0.5;
+      float calm = smoothstep(0.0, 0.04, toCamera.y);
+      place += rippleBend(screen) * vec2(rippleStep.x / rippleStep.y, 0.35) * calm;
       place.y -= 0.002;   //stay just above the horizon of the mirror picture
 
       //A few samples one above the other give a soft, satin reflection
@@ -92,14 +98,12 @@ const WATER = {
       mirror /= 5.0;
 
       //Far water is a clear mirror. Near water shows more of its own colour
-      vec3 toCamera = normalize(cameraPosition - vWorld);
       float shine = mix(0.55, 1.0, pow(1.0 - toCamera.y, 5.0));
       vec3 water = mix(color, mirror, shine);
-      //Light on the ring: the side to the sun is bright, the other side is rose
-      water += ring.y * mix(vec3(0.36, 0.52, 0.52), vec3(0.55, 0.52, 0.52), step(0.0, ring.y));
       gl_FragColor = vec4(water, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), rippleLight(screen) * calm);
     }`,
 };
 
@@ -359,8 +363,8 @@ function makePearls() {
 
 /*---------- Everything together ----------*/
 
-//isPhone = true makes the picture easier to draw
-export async function createScene(canvas, isPhone = false) {
+//ripples = the list from ripple.js, isPhone = true makes the picture easier to draw
+export async function createScene(canvas, ripples, isPhone = false) {
   //The label needs the Marcellus font
   await document.fonts.load("190px Marcellus");
 
@@ -385,7 +389,8 @@ export async function createScene(canvas, isPhone = false) {
   const pearls = makePearls();
   const drop = createDrop();
   drop.object.position.set(DROPPER_PLACE[0], 0, DROPPER_PLACE[1]);
-  Object.assign(water.material.uniforms, drop.ripples.uniforms);
+  const rippleMap = createRippleMap(renderer, ripples);
+  Object.assign(water.material.uniforms, rippleMap.uniforms);
   scene.add(sky, water, bottle, drop.object, ...pearls);
   await breathe();
 
@@ -413,29 +418,11 @@ export async function createScene(canvas, isPhone = false) {
     camera.updateProjectionMatrix();
   }
 
-  /*Water: small ripples follow the mouse*/
-
   //Which place on the water is under the mouse? null = the mouse is over the sky, or too close to the horizon
   function waterUnderMouse() {
     ray.setFromCamera(mouse, camera);
     const place = ray.ray.intersectPlane(waterLevel, new THREE.Vector3());
     return place && place.distanceTo(camera.position) < 45 ? place : null;
-  }
-  //Things far away look smaller. With this size, all ripples look the same on the screen
-  const sizeAt = (place) => place.distanceTo(camera.position) / 12.4;
-
-  let lastRipple = null;
-  let ripplePause = 0;        //seconds since the last small ripple
-  function leaveRipples(delta) {
-    ripplePause += delta;
-    const place = mouseIsHere ? waterUnderMouse() : null;
-    if (!place) { lastRipple = null; return; }
-    const size = sizeAt(place);
-    if (lastRipple && (ripplePause < 0.16 || place.distanceTo(lastRipple) < 0.12 * size)) return;
-    const power = 0.95 * (1 - THREE.MathUtils.smoothstep(size, 1.3, 3.6));      //weaker near the horizon
-    drop.ripples.add(place.x, place.z, { size: size * 0.55, reach: 2.6, power, life: 2 });
-    lastRipple = place;
-    ripplePause = 0;
   }
 
   /*Bottle: it leans a little to the mouse. The serum is too late and swings, like real liquid*/
@@ -494,7 +481,7 @@ export async function createScene(canvas, isPhone = false) {
   }
 
   function draw(seconds, delta) {
-    leaveRipples(delta);
+    rippleMap.draw(canvas.clientWidth, canvas.clientHeight, 0);
     moveBottle(seconds, delta);
     movePearls(seconds, delta);
     sky.material.uniforms.time.value = seconds;
@@ -516,16 +503,23 @@ export async function createScene(canvas, isPhone = false) {
     pointTo(x, y) { mouse.set(x, y); mouseIsHere = true; },
     //The mouse is gone: the bottle stands straight again and the pearls float back
     letGo() { mouse.set(0, 0); mouseIsHere = false; },
-    //A click on the water makes one drop fall there. A click on the bottle or the sky does nothing
+    isOnBottle() {
+      if (!mouseIsHere) return false;
+      ray.setFromCamera(mouse, camera);
+      return ray.intersectObject(bottle, true).length > 0;
+    },
+    //One drop falls at the place of the mouse. It does nothing if there is no water
     dropAtMouse() {
       const place = waterUnderMouse();
-      if (!place || ray.intersectObject(bottle, true).length > 0) return;
-      const size = THREE.MathUtils.clamp(sizeAt(place), 0.4, 2.2);
-      drop.ripples.add(place.x, place.z, { size: size * 0.55, reach: 2.6, power: 0.95, life: 2 });   //at once, so the click feels right
-      drop.fallAt(place.x, place.z, size);
+      if (!place) return;
+      //Far away things look smaller, so a far drop is bigger. Then all drops look the same on the screen
+      drop.fallAt(place.x, place.z, THREE.MathUtils.clamp(place.distanceTo(camera.position) / 12.4, 0.4, 2.2));
     },
   };
-  //Tell home.js where the drop fell on the screen: 0 = left, 1 = right
-  drop.onSplash = (x, z) => result.onSplash((new THREE.Vector3(x, 0, z).project(camera).x + 1) / 2);
+  //Tell home.js where the drop touched the water on the first screen: (0, 0) = left top, (1, 1) = right bottom
+  drop.onSplash = (x, z) => {
+    const place = new THREE.Vector3(x, 0, z).project(camera);
+    result.onSplash((place.x + 1) / 2, (1 - place.y) / 2);
+  };
   return result;
 }

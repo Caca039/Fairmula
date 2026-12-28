@@ -3,7 +3,7 @@
 //so the picture also runs backwards when the visitor scrolls up.
 import * as THREE from "three";
 import { NOISE, SUNSET, sunsetColours, screenColour } from "./sky.js";
-import { RIPPLES } from "./drop.js";
+import { createRippleMap, RIPPLE } from "./ripple.js";
 
 const AMOUNT = 16;       //pearls and bubbles together
 const PEARL_EVERY = 4;   //every 4th one is a pearl
@@ -22,7 +22,7 @@ const FRAGMENT = `
   uniform vec4 floating[${AMOUNT}];   //pearls and bubbles: x, y, size (minus = bubble), strength
   ${NOISE}
   ${SUNSET}
-  ${RIPPLES}
+  ${RIPPLE}
 
   //Above the surface: the sky, or the sky in the mirror of the still water
   vec3 aboveWater(vec2 p) {
@@ -35,15 +35,11 @@ const FRAGMENT = `
     vec2 wave = vec2(noise(place * vec2(1.1, 2.4) + time * 0.10), noise(place * vec2(0.8, 3.2) - time * 0.12 + 9.0)) - 0.5;
     wave += 0.4 * (vec2(noise(place * vec2(2.7, 8.0) - time * 0.16), noise(place * vec2(2.2, 9.0) + time * 0.18 + 5.0)) - 0.5);
     float near = 1.0 - smoothstep(6.0, 34.0, eye.x / max(down, 0.002));
-    //The ripples of the first screen go on in the background
-    vec2 ring = isWater ? rippleWave(place) : vec2(0.0);
-    wave += ring * 2.2;
     vec3 look = vec3(d.x, down, d.z);
     if (isWater) look.xy += wave * near * vec2(0.005, 0.0102);
 
     vec3 c = sRGBTransferEOTF(vec4(sunset(look, time), 1.0)).rgb * sunPower(look);
     if (isWater) c = mix(waterColour, c, mix(0.55, 1.0, pow(1.0 - down, 5.0)));
-    c += ring.y * mix(vec3(0.36, 0.52, 0.52), vec3(0.55, 0.52, 0.52), step(0.0, ring.y));
     c = sRGBTransferOETF(vec4(toneMapping(c), 1.0)).rgb;
     //Water close to us is pink
     if (isWater) c = mix(c, pink + wave.y * 0.05, smoothstep(0.10, 0.30, down));
@@ -105,6 +101,17 @@ const FRAGMENT = `
 
   void main() {
     vec2 p = vec2(gl_FragCoord.x - 0.5 * screen.x, screen.y - gl_FragCoord.y) / screen.y;
+
+    //The ripples of the mouse: every point takes its colour from a place next to it. So everything bends together.
+    //The sky stays calm. Above the surface we see the water from the side, so it moves less up and down
+    vec2 place = gl_FragCoord.xy / screen;
+    float under = smoothstep(-0.10, 0.15, p.y - surface);
+    float calm = max(under, smoothstep(0.0, 0.04, (p.y - horizon) * view));
+    vec2 bend = rippleBend(place) * vec2(1.0, mix(0.35, 1.0, under)) * calm;
+    bend.y = -bend.y;
+    vec2 floatPlace = p + bend * 0.3;    //pearls and bubbles bend less, so they stay round
+    p += bend;
+
     float depth = p.y - surface;
     vec3 c = vec3(0.0);
     if (depth < 0.25) c = aboveWater(p);
@@ -121,8 +128,9 @@ const FRAGMENT = `
       //Soft light on every wave: wide and weak, with a few brighter places
       float shine = 0.22 * exp(-pow(first / 0.030, 2.0)) + 0.28 * exp(-pow(second / 0.026, 2.0)) + 0.40 * exp(-pow((third - 0.006) / 0.020, 2.0));
       c = mix(c, vec3(1.0, 0.985, 0.975), shine * (0.25 + 1.2 * smoothstep(0.25, 0.85, noise(vec2(p.x * 2.6 - time * 0.10, p.y * 3.0)))));
-      c = addFloating(c, p, third);
+      c = addFloating(c, floatPlace, third);
     }
+    c = mix(c, vec3(1.0), rippleLight(place) * calm);
     //A little grain, so the soft colours don't show stripes
     gl_FragColor = vec4(c + (random(gl_FragCoord.xy) - 0.5) / 255.0, 1.0);
   }`;
@@ -145,15 +153,16 @@ function makeFloating() {
   });
 }
 
-//ripples = the numbers of the ripples on the first screen, from drop.js
+//ripples = the list from ripple.js
 export async function createBackground(canvas, ripples) {
   const renderer = new THREE.WebGLRenderer({ canvas, depth: false, failIfMajorPerformanceCaveat: true });
   renderer.toneMapping = THREE.NeutralToneMapping;     //the same as in scene.js
 
   const things = makeFloating();
+  const rippleMap = createRippleMap(renderer, ripples);
   const uniforms = {
     ...sunsetColours(),
-    ...ripples,
+    ...rippleMap.uniforms,
     screen: { value: new THREE.Vector2() },
     time: { value: 0 }, surface: { value: 2 }, clearing: { value: 1 },
     horizon: { value: 0.6 }, view: { value: 0.46 }, eye: { value: new THREE.Vector2() },
@@ -194,6 +203,7 @@ export async function createBackground(canvas, ripples) {
       const x = side * halfWidth + Math.sin(seconds * 0.4 + i * 2) * 0.008;
       uniforms.floating.value[i].set(x, y, isPearl ? size : -size, 0.45 + 0.55 * near);
     });
+    rippleMap.draw(canvas.clientWidth, canvas.clientHeight, window.scrollY);
     renderer.render(scene, camera);
   }
 

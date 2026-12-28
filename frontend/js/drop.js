@@ -1,4 +1,4 @@
-//One slow serum drop: the glass dropper, the drop and the ripples on the water.
+//One slow serum drop and its glass dropper. The ripples on the water come from ripple.js.
 //GSAP plans WHEN things move. Three.js draws HOW they look.
 //This file doesn't need the home page, so other pages can use the same drop.
 //
@@ -7,9 +7,8 @@
 //  scene.add(drop.object);              the water must be at height 0
 //  drop.start();                        still water, and the first drop starts to form
 //  drop.fallAt(x, z, size);             one drop falls at another place. The dropper waits for it
-//  drop.onSplash = (x, z) => { ... };   runs when a drop touches the water
+//  drop.onSplash = (x, z) => { ... };   runs when a drop touches the water, for example to make a ripple there
 //  drop.update(delta);                  call this for every picture. Don't call it = pause
-//The water needs RIPPLES in its program and drop.ripples.uniforms in its list of numbers.
 import * as THREE from "three";
 import { gsap } from "../vendor/gsap/gsap-core.js";
 
@@ -23,7 +22,6 @@ const SINK = 0.28;           //0 to 0.28: the old drop melts into the water
 const FORM = 1.2;            //1.2: a new drop starts to grow
 const STRETCH = 4.2;         //4.2: it is heavy now and stretches
 const LET_GO = 5.4;          //5.4: it falls. At 6 it touches the water
-const RING_TIME = 4.4;       //so long we see the ripples of a drop
 
 
 /*---------- Shape ----------*/
@@ -150,66 +148,6 @@ function makeDropper() {
 }
 
 
-/*---------- Ripples ----------*/
-
-const RIPPLE_AMOUNT = 16;    //so many ripples can be on the water at the same time
-
-//A small part for the program that draws the water. It adds all ripples together.
-//ripples.xy = place, ripples.z = how far the first ring is, ripples.w = strength
-export const RIPPLES = `
-  uniform vec4 ripples[${RIPPLE_AMOUNT}];
-  uniform float rippleSizes[${RIPPLE_AMOUNT}];
-  vec2 rippleWave(vec2 p) {
-    vec2 sum = vec2(0.0);
-    for (int i = 0; i < ${RIPPLE_AMOUNT}; i++) {
-      if (ripples[i].w < 0.001) continue;
-      vec2 away = (p - ripples[i].xy) / rippleSizes[i];
-      float gap = length(away);
-      float behind = ripples[i].z - gap;   //0 = first ring, more = the rings after it
-      if (behind <= 0.0) continue;
-      float rings = sin(behind * 7.5) * smoothstep(0.0, 0.3, behind) * exp(-behind * 0.9);
-      sum += away / max(gap, 0.001) * rings * ripples[i].w / (1.0 + gap * 0.3);
-    }
-    return sum;
-  }`;
-
-function createRipples() {
-  const places = Array.from({ length: RIPPLE_AMOUNT }, () => new THREE.Vector4());
-  const sizes = places.map(() => 1);
-  const plans = places.map(() => null);      //age, life, power and reach of every ripple. null = free
-
-  function show(i) {
-    const { age, life, power, reach } = plans[i];
-    const done = Math.min(age / life, 1);
-    places[i].z = 0.1 + (reach - 0.1) * (1 - (1 - done) ** 3);        //fast, then slower
-    places[i].w = power * (1 + Math.cos(done * Math.PI)) / 2;         //slowly weaker
-    if (done === 1) plans[i] = null;
-  }
-  return {
-    uniforms: { ripples: { value: places }, rippleSizes: { value: sizes } },
-    add(x, z, { size = 1, power = 1, reach = 8, life = RING_TIME, age = 0 } = {}) {
-      //Use the weakest one again. Most of the time it is a free one
-      const i = places.reduce((best, place, now) => (place.w < places[best].w ? now : best), 0);
-      places[i].set(x, z, 0, 0);
-      sizes[i] = size;
-      plans[i] = { age, life, power, reach };
-      show(i);
-    },
-    update(delta) {
-      plans.forEach((plan, i) => {
-        if (!plan) return;
-        plan.age += delta;
-        show(i);
-      });
-    },
-    clear() {
-      plans.fill(null);
-      for (const place of places) place.w = 0;
-    },
-  };
-}
-
-
 /*---------- Movement ----------*/
 
 export function createDrop({ tipHeight = 1.05 } = {}) {
@@ -235,7 +173,6 @@ export function createDrop({ tipHeight = 1.05 } = {}) {
   }
   const drop = makeDrop();             //the drop of the dropper
   const extra = makeDrop();            //the drop that falls at another place, for example after a click
-  const ripples = createRipples();
   const mix = THREE.MathUtils.lerp;    //mix(a, b, 0) = a, mix(a, b, 1) = b
   const touch = DROP_SIZE * 0.8;       //height of the middle of the drop when it touches the water
 
@@ -288,7 +225,7 @@ export function createDrop({ tipHeight = 1.05 } = {}) {
   const extraMoves = gsap.timeline({ paused: true, defaults: { ease: "none" } })
     .fromTo(extraNow, { grow: 0 }, { grow: 1, duration: 0.55, ease: "power2.out" }, 0)
     .fromTo(extraNow, { fall: 0 }, { fall: 1, duration: 0.8, ease: "power2.in" }, 0.25)
-    .add(() => splash(place), 1.05)
+    .add(() => result.onSplash(place.x, place.z), 1.05)
     .fromTo(extraNow, { sink: 0 }, { sink: 1, duration: SINK }, 1.05);
 
   function showExtra() {
@@ -321,33 +258,21 @@ export function createDrop({ tipHeight = 1.05 } = {}) {
     return true;
   }
 
-  function splash({ x, z, size }) {
-    ripples.add(x, z, { size });
-    result.onSplash(x, z);
-  }
-
   const result = {
     object,
-    ripples,
     onSplash: () => {},
     //The beginning: nothing hangs on the dropper and the water is still
-    start() { ripples.clear(); moves.totalTime(FORM, true); showDrop(); },
+    start() { moves.totalTime(FORM, true); showDrop(); },
     //Go to a moment in the round, for example 4.2 = the drop is full
-    jumpTo(second) {
-      ripples.clear();
-      ripples.add(object.position.x, object.position.z, { age: second });
-      moves.totalTime(second, true);
-      showDrop();
-    },
+    jumpTo(second) { moves.totalTime(second, true); showDrop(); },
     //If a drop is already falling, this one waits. A newer click takes its place
     fallAt(x, z, size = 1) { nextPlace = { x, z, size }; },
     update(delta) {
-      ripples.update(delta);
       if (!moveExtra(delta)) moves.totalTime(moves.totalTime() + delta);
       showDrop();
     },
   };
-  moves.eventCallback("onRepeat", () => splash({ x: object.position.x, z: object.position.z, size: 1 }));
+  moves.eventCallback("onRepeat", () => result.onSplash(object.position.x, object.position.z));
   result.jumpTo(STRETCH);
   return result;
 }

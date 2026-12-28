@@ -18,6 +18,7 @@ const isPhone = window.matchMedia("(pointer: coarse)").matches;
 let scene = null;          //the 3D bottle, when it is ready
 let background = null;     //the moving background, when it is ready
 let bigTitle = null;       //the title of the first screen, when its letters can move
+let ripples = null;        //the rings on the water, see ripple.js
 let nextPicture = 0;       //number of the picture that the browser will draw next
 let pixelRatio = Math.min(window.devicePixelRatio, isPhone ? 1.5 : 2);   //sharpness. More costs a lot
 let paused = false;        //the visitor pressed the pause button
@@ -133,6 +134,7 @@ function nextFrame(time) {
   lastTime = time;
   const delta = Math.min(milliseconds / 1000, 0.05);
 
+  ripples.update(delta);
   if (onScreen) {                   //the 3D bottle is a lot of work, so only when we can see it
     speed = Math.min(speed + delta / 2, 1);
     seconds += delta * speed;
@@ -160,10 +162,13 @@ function softTitle() {
   if (invisible) title.classList.add("waits");      //on a slow phone the title is already dark, so keep it dark
 }
 
-//x = where the drop fell: 0 = left, 1 = right side of the first screen
-function ripplesPassTitle(x) {
+//A drop touched the water. x and y = the place on the first screen, from 0 to 1
+function splash(x, y) {
+  x *= hero.clientWidth;
+  y *= hero.clientHeight;
+  ripples.splash(x, y, howFlat(y - window.scrollY));
   title.classList.remove("waits");
-  bigTitle.passRing(x * hero.clientWidth);
+  bigTitle.passRing(x);
 }
 
 //Only the big titles move. Small text, buttons and results always stay still
@@ -177,11 +182,13 @@ async function start() {
   if (lessMotion.matches) return;
   if (isWeakDevice()) return showStillPicture();
   try {
+    const { createRipples } = await import("./ripple.js");
     const { createScene } = await import("./scene.js");
-    scene = await createScene(canvas, isPhone);
+    ripples = createRipples();
+    scene = await createScene(canvas, ripples, isPhone);
     scene.drop.start();
     floatTitles();
-    scene.onSplash = ripplesPassTitle;
+    scene.onSplash = splash;
     fitToScreen();
     canvas.classList.add("is-live");
     pauseButton.hidden = false;
@@ -190,7 +197,7 @@ async function start() {
 
     const { createBackground } = await import("./background.js");
     if (!scene) return;             //the page became still while we were waiting
-    const water = await createBackground(backgroundCanvas, scene.drop.ripples.uniforms);
+    const water = await createBackground(backgroundCanvas, ripples);
     if (!scene) return;
     background = water;
     frames = -20;                   //now measure the speed, but not the first 20 pictures
@@ -223,17 +230,38 @@ function pointAt(event) {
   else scene.letGo();                  //the mouse is below the first screen
 }
 
+//How flat are the rings at this height of the screen? 1 = round, 0.2 = seen from the side, 0 = there is no water
+function howFlat(y) {
+  const height = backgroundCanvas.clientHeight;
+  const { surface, horizon } = whereIsTheWater();
+  const under = Math.min(Math.max((y / height - surface + 0.1) / 0.25, 0), 1);     //0 = above the surface, 1 = under water
+  const fromHorizon = y / height - horizon;
+  if (under === 0 && fromHorizon < 0.03) return 0;       //the sky
+  const above = 0.12 + 0.6 * Math.max(fromHorizon, 0);   //water close to us looks less flat
+  return Math.min(above + (1 - above) * under, 1);
+}
+
+//Only the empty water reacts. Not the text, panels, buttons and menu, and not the bottle
+function isEmptyWater(event) {
+  if (event.target.closest("a, button, p, h1, .sheet, .menu")) return false;
+  return howFlat(event.clientY) > 0 && !scene.isOnBottle();
+}
+
 window.addEventListener("pointermove", (event) => {
-  if (scene && !paused && event.pointerType === "mouse") pointAt(event);
+  if (!scene || paused || event.pointerType !== "mouse") return;
+  pointAt(event);
+  if (isEmptyWater(event)) ripples.follow(event.clientX, event.clientY + window.scrollY, howFlat(event.clientY));
 });
 document.documentElement.addEventListener("pointerleave", () => scene?.letGo());
 
-//A click or a tap on the water makes one drop fall there
-hero.addEventListener("click", (event) => {
-  const marksText = !window.getSelection().isCollapsed;
-  if (!scene || paused || marksText || event.target.closest("a, button")) return;
+//A click or a tap on the water: on the first screen one drop falls there, below it the water makes one ripple
+document.addEventListener("click", (event) => {
+  if (!scene || paused) return;
   pointAt(event);
-  scene.dropAtMouse();
+  if (isEmptyWater(event)) {
+    if (hero.contains(event.target)) scene.dropAtMouse();
+    else ripples.splash(event.clientX, event.clientY + window.scrollY, howFlat(event.clientY));
+  }
   if (event.pointerType !== "mouse") setTimeout(() => scene?.letGo(), 900);     //a finger doesn't stay
 });
 
@@ -243,7 +271,6 @@ hero.addEventListener("click", (event) => {
 new IntersectionObserver(([entry]) => {
   onScreen = entry.isIntersecting;
   speed = 0;
-  if (!onScreen) scene?.drop.ripples.clear();      //the water at the end of the page must be still
 }).observe(hero);
 //Pause stops the waves, the light and the bubbles. The colours still follow the scroll position
 window.addEventListener("scroll", () => { if (paused) drawBackground(); }, { passive: true });
