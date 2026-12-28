@@ -62,6 +62,8 @@ function showRange(planned, price) {
   const { position, gap } = comparePrice(planned, price);
   find("range").replaceChildren(money(low), " ", make("span", "to"), " ", money(high));
   write("range-usd", `USD ${price.range_usd[0].toFixed(2)} to ${price.range_usd[1].toFixed(2)}`);
+  const { known_ingredients: known, total_ingredients: total } = price;
+  write("known", `The model recognised ${known} of ${total} ${total === 1 ? "ingredient" : "ingredients"}.`);
   const isFarAway = drawTube(low, high, planned);
 
   const badge = find("position");

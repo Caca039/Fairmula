@@ -11,25 +11,25 @@
   <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
   <!--?v=7 is a version number. Make it higher when a file changes, so browsers don't use an old saved copy-->
   <link rel="stylesheet" href="css/base.css?v=7">
-  <link rel="stylesheet" href="css/check.css?v=8">
+  <link rel="stylesheet" href="css/check.css?v=9">
   <!--This tells the browser where our own copy of Three.js is, and which version of our files to use-->
   <script type="importmap">
     { "imports": {
       "three": "./vendor/three/three.module.js",
       "./js/api.js": "./js/api.js?v=8",
       "./js/background.js": "./js/background.js?v=7",
-      "./js/chat.js": "./js/chat.js?v=8",
+      "./js/chat.js": "./js/chat.js?v=9",
       "./js/device.js": "./js/device.js?v=7",
-      "./js/result.js": "./js/result.js?v=8",
+      "./js/result.js": "./js/result.js?v=9",
       "./js/ripple.js": "./js/ripple.js?v=7",
-      "./js/sample.js": "./js/sample.js?v=8",
+      "./js/sample.js": "./js/sample.js?v=9",
       "./js/sky.js": "./js/sky.js?v=7",
       "./js/text.js": "./js/text.js?v=7",
       "./js/tube.js": "./js/tube.js?v=7"
     } }
   </script>
   <script type="module" src="js/menu.js"></script>
-  <script type="module" src="js/check.js?v=8"></script>
+  <script type="module" src="js/check.js?v=9"></script>
   <script type="module" src="js/water.js?v=7"></script>
 </head>
 <body>
@@ -173,6 +173,7 @@
               <h3 id="price-title" class="label">Predicted price range</h3>
               <p id="range" class="range"></p>
               <p id="range-usd" class="usd"></p>
+              <p id="known" class="usd"></p>
             </div>
             <p id="position" class="position"></p>
           </div>
@@ -247,14 +248,10 @@
           <p id="pdf-note" class="pdf-note"></p>
         </section>
 
-        <div class="block">
-          <details id="how-checked" class="how-checked" hidden>
-            <summary>How Fairmula checked this</summary>
-            <ol id="steps"></ol>
-            <p class="help">The AI agent chooses the steps. The numbers come from the price model, not from the AI.</p>
-          </details>
-          <p class="disclaimer"><strong>Guidance only, not legal or financial advice.</strong> Prices are US benchmark prices (Sephora, 2023) converted to RM, not Malaysian market prices. Check the final wording with NPRA or an expert before you advertise.</p>
-        </div>
+        <details id="how-checked" class="block how-checked" hidden>
+          <summary>How Fairmula checked this</summary>
+          <ol id="steps"></ol>
+        </details>
       </div>
 
       <!--5. The small chat, see js/chat.js-->
@@ -266,9 +263,10 @@
           <div class="field">
             <label for="chat-text">Your question</label>
             <div class="chat-line">
-              <input id="chat-text" type="text" autocomplete="off" aria-describedby="chat-error">
-              <button id="chat-send" class="button" type="submit">Send</button>
+              <textarea id="chat-text" rows="1" autocomplete="off" enterkeyhint="send" aria-describedby="chat-help chat-error"></textarea>
+              <button id="chat-send" class="button" type="submit" disabled>Send</button>
             </div>
+            <p id="chat-help" class="help">Write at least 3 letters. Enter sends. Shift + Enter makes a new line.</p>
             <p id="chat-error" class="error" role="alert" hidden></p>
           </div>
         </form>
@@ -288,6 +286,19 @@
 
 
   <!--Empty pieces of the page. The scripts copy them and fill in the text-->
+  <!--The small serum drop in the chat, while the AI looks for an answer-->
+  <template id="chat-waiting">
+    <div class="chat-waiting">
+      <svg class="drop-scene" viewBox="26 0 228 222" aria-hidden="true">
+        <ellipse cx="140" cy="186" rx="112" ry="34" fill="#F1DEDE"/>
+        <g class="rings"><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/></g>
+        <path fill="#fff" stroke="#C9A4A6" stroke-width="2" d="M122 -4V26C122 42 133 46 133 62V78a7 7 0 0 0 14 0V62C147 46 158 42 158 26V-4Z"/>
+        <path fill="#DE9DA1" d="M127 -4V25C127 40 136.5 45 136.5 62V79h7V62C143.5 45 153 40 153 25V-4Z"/>
+        <path class="falling-drop" fill="#D0838A" d="M140 78C142 88 151 94 151 104a11 11 0 0 1-22 0C129 94 138 88 140 78Z"/>
+      </svg>
+      <p>Looking for the answer. This can take a minute.</p>
+    </div>
+  </template>
   <template id="claim-box">
     <li class="field">
       <label></label>

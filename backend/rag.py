@@ -26,6 +26,7 @@ document_store = ChromaDocumentStore(
     persist_path="chroma_db",
     distance_function="cosine",
 )
+document_store.count_documents()  #open the library now, so two searches can't open it at the same moment
 
 #Search only: question -> embedding -> the closest chunks
 retrieval = Pipeline()
@@ -49,7 +50,10 @@ template = [
         "Compare the exact wording of the claim with the rules. "
         "If the claim is stronger than an ALLOWED claim, for example because it adds words such as "
         "'permanently', 'cures' or '100%', do not call it Allowed. "
+        "Each rule starts with a product type. Use only rules that match the seller's product, "
+        "or rules for \"Any cosmetic product\". For serums, creams and other skincare, use \"Skin product\". "
         "If the claim is not allowed, suggest safer wording based on an ALLOWED claim in the context. "
+        "If no ALLOWED claim matches, say that no safer wording was found. "
         "If the answer is not in the context, say only \"I don't know\"."
     ),
     ChatMessage.from_user(

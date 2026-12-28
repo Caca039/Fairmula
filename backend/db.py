@@ -15,6 +15,8 @@ client = MongoClient(MONGO_URL, serverSelectionTimeoutMS=3000, tz_aware=True)
 
 #Database "fairmula" -> collection "checks" (one document = one product check)
 checks = client["fairmula"]["checks"]
+#Collection "chats" (one document = one question to the agent and its answer)
+chats = client["fairmula"]["chats"]
 
 
 def save_check(check):
@@ -22,6 +24,15 @@ def save_check(check):
     document = {**check, "created_at": datetime.now(timezone.utc)}
     result = checks.insert_one(document)
     return str(result.inserted_id)
+
+
+def save_chat(question, answer, tools_used):
+    chats.insert_one({
+        "question": question,
+        "answer": answer,
+        "tools_used": tools_used,
+        "created_at": datetime.now(timezone.utc),
+    })
 
 
 def find_checks(product_name="", limit=5):

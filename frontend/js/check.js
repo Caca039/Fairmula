@@ -306,6 +306,8 @@ function makeProblem(problem, kept, run) {
 }
 
 function goToForm() {
+  const wrong = FIELDS.find((name) => !find(`${name}-error`).hidden);
+  if (wrong) return find(wrong).focus();
   form.scrollIntoView();
   find("product_name").focus({ preventScroll: true });
 }
@@ -346,6 +348,8 @@ async function startCheck(product) {
     setBusy(false);
     setTitle("Check a product");
     showPriceProblems([error]);
+    //For example "None of these ingredients were recognised". It also stands next to the field
+    if (error.type === "input" && /ingredients/i.test(error.details)) showMistake("ingredients", error.details);
     return goTo(find("problems").querySelector("h3"));
   }
   find("result").hidden = false;

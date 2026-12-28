@@ -11,10 +11,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from pymongo.errors import PyMongoError
+from threading import Lock
 from typing import Literal
 from agent import ask_agent
 from brief import BRIEF_FOLDER
-from db import find_checks
+from db import find_checks, save_chat
 from rag import ask_rules
 
 load_dotenv()  #reads USD_TO_MYR from the .env file
@@ -49,6 +50,9 @@ def predict_log_price(rows):
 
 explainer = shap.Explainer(predict_log_price, shap.maskers.Independent(background, max_samples=100),
                            algorithm="permutation")
+
+#Only one request at a time can use the random numbers and SHAP. The other requests wait a moment
+explain_lock = Lock()
 
 
 #Describe the input that the API expects with limits on the values
@@ -91,8 +95,9 @@ def build_features(data):
 
 def explain_price(features, data):
     #One SHAP value per column: how much it moves the log price up or down
-    np.random.seed(42)  #the same product always gets the same reasons
-    result = explainer(features, max_evals=5 * (2 * features.shape[1] + 1), silent=True)
+    with explain_lock:
+        np.random.seed(42)  #the same product always gets the same reasons
+        result = explainer(features, max_evals=5 * (2 * features.shape[1] + 1), silent=True)
     values = pd.Series(result.values[0], index=features.columns)
 
     #Add the 123 values together into 5 groups that a seller can understand
@@ -139,6 +144,14 @@ def predict(data: ProductInput):
 
     features = build_features(data)
 
+    #How many ingredients the model knows from its top 100 list. Without any known ingredient, the price would be a guess
+    product = features.iloc[0]
+    known = int(sum(product['ing_' + name] for name in model_info['top_ingredients']))
+    has_active = any(product[col] for col in model_info['actives'])
+    if known == 0 and not has_active:
+        raise HTTPException(status_code=400, detail="None of these ingredients were recognised, so the price would not be "
+                                                    "reliable. Please check the ingredient list.")
+
     #The model predicts log(price), so convert back to dollars
     predicted = float(np.exp(model.predict(features)[0]))
 
@@ -158,6 +171,8 @@ def predict(data: ProductInput):
         "brand_tier": data.brand_tier,
         "typical_product_myr": round(typical_price * USD_TO_MYR, 2),
         "top_reasons": reasons,
+        "known_ingredients": known,
+        "total_ingredients": int(product['n_ingredients']),
         "note": "Market benchmark from US specialty-retail prices (Sephora, 2023), converted to RM. "
                 "Not a Malaysian market price.",
     }
@@ -207,11 +222,18 @@ def ask(question: AgentQuestion):
     #Only the last 10 messages are sent, to save free quota
     history = [item.model_dump() for item in question.history[-10:]]
     try:
-        return ask_agent(question.text, history)
+        result = ask_agent(question.text, history)
     except Exception as error:
         #For example, all Gemini models are busy or out of free quota
         print("Agent error:", error)
         raise HTTPException(status_code=503, detail="The AI service is busy or out of free quota. Please try again later.")
+
+    #Save the question and the answer. If MongoDB is off, the user still gets the answer
+    try:
+        save_chat(question.text, result["answer"], result["tools_used"])
+    except PyMongoError:
+        print("This chat was not saved, because the database is not running.")
+    return result
 
 
 #Earlier checks for the history page

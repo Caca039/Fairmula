@@ -28,6 +28,8 @@ export const EXAMPLE_PRICE = {
     { factor: "Number of ingredients (11)", effect_percent: -12.1 },
     { factor: "Product type (Treatments)", effect_percent: 2.7 },
   ],
+  known_ingredients: 5,
+  total_ingredients: 11,
 };
 
 //The same shape as "claims" in /history
