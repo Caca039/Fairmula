@@ -1,9 +1,10 @@
 //Builds the 3D picture of the home page: sky, still water, serum bottle and pearls.
-//The dropper, the drop and the ripples come from drop.js.
-//hero.js decides if this file is used. If not, the visitor sees a normal picture.
+//The dropper, the drop and the ripples come from drop.js. The sunset colours come from sky.js.
+//home.js decides if this file is used. If not, the visitor sees a normal picture.
 import * as THREE from "three";
 import { Reflector } from "../vendor/three/Reflector.js";
-import { createDrop, glassEdge, RIPPLE } from "./drop.js";
+import { createDrop, glassEdge, RIPPLES } from "./drop.js";
+import { NOISE, SUNSET, sunsetColours } from "./sky.js";
 
 const TURN_SECONDS = 50;    //time for one full turn of the bottle
 const FLOAT_HEIGHT = 0.3;   //space between the bottle and the water
@@ -15,21 +16,6 @@ const SERUM_TOP = 1.5;      //height of the serum surface inside the bottle
 
 /*---------- Sky and water (small programs that run on the graphics chip) ----------*/
 
-//Soft random patterns. The sky uses them for clouds and hills, the water for waves
-const NOISE = `
-  float random(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(random(i), random(i + vec2(1.0, 0.0)), f.x),
-               mix(random(i + vec2(0.0, 1.0)), random(i + vec2(1.0, 1.0)), f.x), f.y);
-  }
-  float clouds(vec2 p) {
-    float sum = 0.0, part = 0.5;
-    for (int i = 0; i < 5; i++) { sum += noise(p) * part; p = p * 2.03 + 17.0; part *= 0.5; }
-    return sum;
-  }`;
-
 const SKY_VERTEX = `
   varying vec3 vDirection;
   void main() {
@@ -38,47 +24,17 @@ const SKY_VERTEX = `
   }`;
 
 const SKY_FRAGMENT = `
-  uniform vec3 ice, mist, petal, rose, sand, glow;
   uniform float time;
   varying vec3 vDirection;
   ${NOISE}
+  ${SUNSET}
   void main() {
     vec3 d = normalize(vDirection);
-    float height = max(d.y, 0.0);        //0 = horizon
-    float side = atan(d.x, -d.z);        //0 = middle of the picture
-
-    //Sunset colours, from the horizon up
-    vec3 c = mix(rose, petal, smoothstep(0.0, 0.10, height));
-    c = mix(c, mist, smoothstep(0.07, 0.17, height));   //without this, rose and blue mix to purple
-    c = mix(c, ice, smoothstep(0.14, 0.32, height));
-
-    //Warm light around the sun
-    float fromSun = length(vec2(side, (d.y - 0.012) * 1.05));
-    c = mix(c, sand, 0.85 * exp(-fromSun * fromSun * 9.0));
-    c = mix(c, glow, 0.80 * exp(-fromSun * 7.5));
-
-    //Thin, flat clouds
-    float cloud = clouds(vec2(side * 4.0 + time * 0.006, height * 30.0 + side * 1.5));
-    float low = smoothstep(0.015, 0.05, height) * (1.0 - smoothstep(0.16, 0.30, height));
-    c = mix(c, rose, 0.45 * smoothstep(0.50, 0.78, cloud) * low);
-    c = mix(c, glow, 0.55 * smoothstep(0.46, 0.30, cloud) * low);
-
-    //The sun: a soft, pale disc on the horizon
-    c = mix(c, vec3(1.0, 0.965, 0.935), smoothstep(0.098, 0.066, fromSun));
-
-    //Two rows of far hills with mist at the bottom
-    float away = smoothstep(0.07, 0.42, abs(side));
-    float back = 0.072 * away * clouds(vec2(side * 9.0 + 3.0, 1.0));
-    float front = 0.046 * away * clouds(vec2(side * 14.0 + 40.0, 2.0));
-    vec3 far = mix(petal, rose, 0.55);
-    c = mix(c, mix(petal, far, smoothstep(0.0, 0.05, d.y)), smoothstep(back + 0.0015, back - 0.0015, d.y) * away);
-    c = mix(c, mix(petal, rose, smoothstep(0.0, 0.035, d.y)), smoothstep(front + 0.0015, front - 0.0015, d.y) * away);
-
+    vec3 c = sunset(d, time);
     //A little grain, so the soft colours don't show stripes
     c += (random(gl_FragCoord.xy) - 0.5) / 255.0;
     gl_FragColor = sRGBTransferEOTF(vec4(c, 1.0));
-    //The sun is brighter than white, so its light shines through the serum
-    gl_FragColor.rgb *= 1.0 + 1.1 * smoothstep(0.16, 0.0, fromSun);
+    gl_FragColor.rgb *= sunPower(d);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -91,7 +47,8 @@ const WATER = {
     color: { value: null },           //the water's own colour
     time: { value: 0 },
     floating: { value: [] },          //the pearls that touch the water: x, z, size
-    ripple: { value: null },          //the rings of the serum drop, from drop.js
+    ripples: { value: null },         //the ripples of the drops and the mouse, from drop.js
+    rippleSizes: { value: null },
   },
   vertexShader: `
     uniform mat4 textureMatrix;
@@ -111,7 +68,7 @@ const WATER = {
     varying vec4 vMirror;
     varying vec3 vWorld;
     ${NOISE}
-    ${RIPPLE}
+    ${RIPPLES}
     void main() {
       vec2 p = vWorld.xz;
       //Slow, small waves move the mirror picture a little
@@ -146,26 +103,13 @@ const WATER = {
     }`,
 };
 
-//The sky mixes screen colours directly, so the hex values must stay as they are
-function screenColour(hex) {
-  return { value: new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace) };
-}
-
 function makeSky() {
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     vertexShader: SKY_VERTEX,
     fragmentShader: SKY_FRAGMENT,
-    uniforms: {
-      ice: screenColour(0xc9dae6),
-      mist: screenColour(0xefe3dc),
-      petal: screenColour(0xeed6d2),
-      rose: screenColour(0xd4a29b),
-      sand: screenColour(0xefd6c8),
-      glow: screenColour(0xfdeee2),
-      time: { value: 0 },
-    },
+    uniforms: { ...sunsetColours(), time: { value: 0 } },
   });
   return new THREE.Mesh(new THREE.SphereGeometry(60, 64, 48), material);
 }
@@ -353,7 +297,7 @@ function makeBottle() {
     attenuationColor: new THREE.Color(0xebc2c2), attenuationDistance: 1.0,
   }), 2);
   add(base, glassEdge(0x7f9bb5, 0x7f9bb5, 0.45), 3);
-  add(serum, glassEdge(0xa8435c, 0xa8435c, 0.6), 3);
+  add(serum, glassEdge(0xa8435c, 0xa8435c, 0.6, { top: 0 }), 3);
   add(glass, glassEdge(0x84706b, 0x84706b, 0.5), 4);
 
   //The name is printed on the front and on the back
@@ -406,6 +350,8 @@ function makePearls() {
     pearl.scale.setScalar(size);
     pearl.userData.height = y;
     pearl.userData.circles = y > 1;   //the high pearls circle the bottle and the dropper
+    pearl.userData.drift = new THREE.Vector3();        //how far it floated away from the mouse ...
+    pearl.userData.driftSpeed = new THREE.Vector3();   //... and how fast it moves now
     return pearl;
   });
 }
@@ -418,7 +364,7 @@ export async function createScene(canvas, isPhone = false) {
   //The label needs the Marcellus font
   await document.fonts.load("190px Marcellus");
 
-  //This throws an error on computers without a real graphics chip. hero.js then keeps the still picture
+  //This throws an error on computers without a real graphics chip. home.js then keeps the still picture
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, failIfMajorPerformanceCaveat: true });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.transmissionResolutionScale = isPhone ? 0.5 : 0.75;   //sharpness of what we see through the glass
@@ -435,11 +381,11 @@ export async function createScene(canvas, isPhone = false) {
   const water = makeWater(isPhone);
   const bottle = makeBottle();
   bottle.position.set(BOTTLE_PLACE[0], 0, BOTTLE_PLACE[1]);
+  bottle.rotation.order = "XZY";      //first turn around itself, then lean. So it always leans to the mouse
   const pearls = makePearls();
   const drop = createDrop();
   drop.object.position.set(DROPPER_PLACE[0], 0, DROPPER_PLACE[1]);
-  drop.ripple.set(DROPPER_PLACE[0], DROPPER_PLACE[1], 0, 0);
-  water.material.uniforms.ripple.value = drop.ripple;
+  Object.assign(water.material.uniforms, drop.ripples.uniforms);
   scene.add(sky, water, bottle, drop.object, ...pearls);
   await breathe();
 
@@ -449,12 +395,11 @@ export async function createScene(canvas, isPhone = false) {
   const drawMirror = water.onBeforeRender;
   water.onBeforeRender = () => {};
 
-  //The bottle leans a little to the mouse. "lean" moves slowly to "mouse", so it feels soft
+  //The mouse: x and y from -1 to 1. (0, 0) is the middle of the first screen
   const mouse = new THREE.Vector2();
-  const lean = new THREE.Vector2();
-  //The serum follows the bottle too late and swings a little, like real liquid
-  const tilt = new THREE.Vector2();
-  const swing = new THREE.Vector2();
+  let mouseIsHere = false;
+  const ray = new THREE.Raycaster();          //a straight line from the camera through the mouse
+  const waterLevel = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 
   function resize(width, height, pixelRatio) {
     renderer.setPixelRatio(pixelRatio);
@@ -468,26 +413,90 @@ export async function createScene(canvas, isPhone = false) {
     camera.updateProjectionMatrix();
   }
 
-  function draw(seconds, delta) {
+  /*Water: small ripples follow the mouse*/
+
+  //Which place on the water is under the mouse? null = the mouse is over the sky, or too close to the horizon
+  function waterUnderMouse() {
+    ray.setFromCamera(mouse, camera);
+    const place = ray.ray.intersectPlane(waterLevel, new THREE.Vector3());
+    return place && place.distanceTo(camera.position) < 45 ? place : null;
+  }
+  //Things far away look smaller. With this size, all ripples look the same on the screen
+  const sizeAt = (place) => place.distanceTo(camera.position) / 12.4;
+
+  let lastRipple = null;
+  let ripplePause = 0;        //seconds since the last small ripple
+  function leaveRipples(delta) {
+    ripplePause += delta;
+    const place = mouseIsHere ? waterUnderMouse() : null;
+    if (!place) { lastRipple = null; return; }
+    const size = sizeAt(place);
+    if (lastRipple && (ripplePause < 0.16 || place.distanceTo(lastRipple) < 0.12 * size)) return;
+    const power = 0.95 * (1 - THREE.MathUtils.smoothstep(size, 1.3, 3.6));      //weaker near the horizon
+    drop.ripples.add(place.x, place.z, { size: size * 0.55, reach: 2.6, power, life: 2 });
+    lastRipple = place;
+    ripplePause = 0;
+  }
+
+  /*Bottle: it leans a little to the mouse. The serum is too late and swings, like real liquid*/
+  const lean = new THREE.Vector2();
+  const tilt = new THREE.Vector2();
+  const swing = new THREE.Vector2();
+  function moveBottle(seconds, delta) {
     const before = lean.clone();
-    lean.lerp(mouse, 1 - Math.exp(-3 * delta));
-    swing.addScaledVector(lean.clone().sub(before), 0.9);   //a push from the bottle
-    swing.addScaledVector(tilt, -22 * delta).multiplyScalar(Math.exp(-1.6 * delta));   //back to level, slower and slower
-    tilt.addScaledVector(swing, delta).clampLength(0, 0.16);
+    lean.lerp(new THREE.Vector2(mouse.x, -mouse.y), 1 - Math.exp(-3 * delta));      //softly to the mouse
+    swing.addScaledVector(lean.clone().sub(before), 0.8);                           //the bottle pushes the serum
+    swing.addScaledVector(tilt, -7 * delta).multiplyScalar(Math.exp(-1.3 * delta));   //back to level, slower and slower
+    tilt.addScaledVector(swing, delta).clampLength(0, 0.2);
+
     bottle.position.y = FLOAT_HEIGHT + Math.sin(seconds * 0.7) * 0.03;
     const angle = -0.3 + (seconds / TURN_SECONDS) * Math.PI * 2 + lean.x * 0.25;
     bottle.rotation.set(lean.y * 0.06, angle, -lean.x * 0.05);
     bottle.userData.fadeLabels(angle);
-    //The bottle turns, but the swing must stay on the side of the mouse
-    bottle.userData.moveInside(seconds, tilt.clone().rotateAround(new THREE.Vector2(), angle));
+    //The bottle leans, but the serum stays level like the water outside. The swing comes on top.
+    //The bottle also turns, so we turn the tilt back. Then it stays on the side of the mouse
+    const level = new THREE.Vector2(lean.x * 0.05, lean.y * 0.06);
+    bottle.userData.moveInside(seconds, level.add(tilt).rotateAround(new THREE.Vector2(), angle));
+  }
+
+  /*Pearls: they float away from the mouse, and then slowly back*/
+  function movePearls(seconds, delta) {
+    if (mouseIsHere) ray.setFromCamera(mouse, camera);
+    const from = ray.ray.origin, to = ray.ray.direction;
+    let onWater = 0;
     pearls.forEach((pearl, i) => {
-      pearl.position.y = pearl.userData.height + Math.sin(seconds * 0.6 + i * 1.7) * 0.02;
-      if (!pearl.userData.circles) return;
-      const [x, , z] = PEARLS[i];
-      const turn = Math.atan2(z, x) - (seconds / ORBIT_SECONDS) * Math.PI * 2;
-      pearl.position.x = Math.cos(turn) * Math.hypot(x, z);
-      pearl.position.z = Math.sin(turn) * Math.hypot(x, z);
+      let [x, y, z, size] = PEARLS[i];
+      y += Math.sin(seconds * 0.6 + i * 1.7) * 0.02;
+      const { circles, drift, driftSpeed } = pearl.userData;
+      if (circles) {
+        const away = Math.hypot(x, z), turn = Math.atan2(z, x) - (seconds / ORBIT_SECONDS) * Math.PI * 2;
+        x = Math.cos(turn) * away;
+        z = Math.sin(turn) * away;
+      }
+
+      //goal = where the pearl wants to go. The closer the mouse, the farther away
+      const goal = new THREE.Vector3();
+      if (mouseIsHere) {
+        const way = (z - from.z) / to.z;                         //how far away the pearl is
+        const right = x - (from.x + to.x * way), up = y - (from.y + to.y * way);
+        const gap = Math.hypot(right, up) + 0.001;
+        const power = (circles ? 0.28 : 0.4) * Math.exp(-((gap / 0.7) ** 2)) / gap;
+        //High pearls move up and down. Pearls on the water stay on it and move closer or farther away
+        if (circles) goal.set(right * power, up * power, 0);
+        else goal.set(right * power, 0, -up * power);
+      }
+      driftSpeed.addScaledVector(goal.sub(drift), 2.6 * delta).multiplyScalar(Math.exp(-3.2 * delta));
+      drift.addScaledVector(driftSpeed, delta);
+      pearl.position.set(x, y, z).add(drift);
+      //The water needs to know where the pearls touch it
+      if (!circles) water.material.uniforms.floating.value[onWater++].set(pearl.position.x, pearl.position.z, size);
     });
+  }
+
+  function draw(seconds, delta) {
+    leaveRipples(delta);
+    moveBottle(seconds, delta);
+    movePearls(seconds, delta);
     sky.material.uniforms.time.value = seconds;
     water.material.uniforms.time.value = seconds;
 
@@ -499,5 +508,24 @@ export async function createScene(canvas, isPhone = false) {
 
   //Prepare all materials in the background first, so the page doesn't freeze for so long
   await renderer.compileAsync(scene, camera);
-  return { resize, draw, mouse, renderer, drop };
+
+  const result = {
+    resize, draw, renderer, drop,
+    onSplash: () => {},
+    //The mouse is at this place, from -1 to 1
+    pointTo(x, y) { mouse.set(x, y); mouseIsHere = true; },
+    //The mouse is gone: the bottle stands straight again and the pearls float back
+    letGo() { mouse.set(0, 0); mouseIsHere = false; },
+    //A click on the water makes one drop fall there. A click on the bottle or the sky does nothing
+    dropAtMouse() {
+      const place = waterUnderMouse();
+      if (!place || ray.intersectObject(bottle, true).length > 0) return;
+      const size = THREE.MathUtils.clamp(sizeAt(place), 0.4, 2.2);
+      drop.ripples.add(place.x, place.z, { size: size * 0.55, reach: 2.6, power: 0.95, life: 2 });   //at once, so the click feels right
+      drop.fallAt(place.x, place.z, size);
+    },
+  };
+  //Tell home.js where the drop fell on the screen: 0 = left, 1 = right
+  drop.onSplash = (x, z) => result.onSplash((new THREE.Vector3(x, 0, z).project(camera).x + 1) / 2);
+  return result;
 }
