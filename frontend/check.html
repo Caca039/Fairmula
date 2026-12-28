@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check a product | Fairmula</title>
+  <meta name="description" content="Enter your skincare product, price and claims. Fairmula predicts a price range and checks each claim against Malaysian cosmetic rules.">
+  <meta name="theme-color" content="#D9DEE6">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <!--?v=7 is a version number. Make it higher when a file changes, so browsers don't use an old saved copy-->
+  <link rel="stylesheet" href="css/base.css?v=7">
+  <link rel="stylesheet" href="css/check.css?v=7">
+  <!--This tells the browser where our own copy of Three.js is, and which version of our files to use-->
+  <script type="importmap">
+    { "imports": {
+      "three": "./vendor/three/three.module.js",
+      "./js/api.js": "./js/api.js?v=7",
+      "./js/background.js": "./js/background.js?v=7",
+      "./js/chat.js": "./js/chat.js?v=7",
+      "./js/device.js": "./js/device.js?v=7",
+      "./js/result.js": "./js/result.js?v=7",
+      "./js/ripple.js": "./js/ripple.js?v=7",
+      "./js/sample.js": "./js/sample.js?v=7",
+      "./js/sky.js": "./js/sky.js?v=7",
+      "./js/text.js": "./js/text.js?v=7",
+      "./js/tube.js": "./js/tube.js?v=7"
+    } }
+  </script>
+  <script type="module" src="js/menu.js"></script>
+  <script type="module" src="js/check.js?v=7"></script>
+  <script type="module" src="js/water.js?v=7"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+  <canvas class="background" aria-hidden="true"></canvas>
+
+  <header class="menu glass">
+    <a class="brand" href="index.html">Fairmula</a>
+    <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu-links">Menu</button>
+    <nav id="menu-links" class="menu-links" aria-label="Main menu">
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#example">Real result</a>
+      <a href="index.html#limits">Limits</a>
+      <a class="button button-small" href="check.html" aria-current="page">Check a product</a>
+    </nav>
+  </header>
+  <button class="pause glass" type="button" aria-label="Pause the moving pictures" hidden></button>
+
+  <main id="main" class="check">
+    <div class="intro">
+      <h1>Check a product</h1>
+      <p>Fill in the form. You get a price range and a verdict for each claim.</p>
+    </div>
+    <noscript><p class="sheet">This page needs JavaScript. Please turn it on in your browser.</p></noscript>
+
+
+    <!--1. The form. js/check.js checks the answers and shows the mistakes next to the fields-->
+    <form id="form" class="sheet" novalidate>
+      <div class="form-top">
+        <p>Please fill in every field that is not marked “optional”.</p>
+        <button id="use-example" class="button button-quiet" type="button">Fill with an example</button>
+        <button id="undo-example" class="button button-quiet" type="button" hidden>Put my text back</button>
+      </div>
+
+      <section class="part" aria-labelledby="part-product">
+        <h2 id="part-product">Your product</h2>
+        <div class="fields">
+          <div class="field">
+            <label for="product_name">Product name</label>
+            <input id="product_name" name="product_name" type="text" autocomplete="off" aria-required="true" aria-describedby="product_name-error">
+            <p id="product_name-error" class="error" hidden></p>
+          </div>
+          <div class="pair">
+            <div class="field">
+              <label for="product_type">Product type</label>
+              <select id="product_type" name="product_type" aria-required="true" aria-describedby="product_type-error">
+                <option value="">Choose a type</option>
+                <option>Cleansers</option>
+                <option>Eye Care</option>
+                <option>Lip Balms &amp; Treatments</option>
+                <option>Masks</option>
+                <option>Moisturizers</option>
+                <option>Self Tanners</option>
+                <option>Sunscreen</option>
+                <option value="Treatments">Treatments (serums)</option>
+              </select>
+              <p id="product_type-error" class="error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="size_ml">Size in ml</label>
+              <input id="size_ml" name="size_ml" type="text" inputmode="decimal" autocomplete="off" aria-required="true" aria-describedby="size_ml-help size_ml-error">
+              <p id="size_ml-help" class="help">More than 0, up to 1000</p>
+              <p id="size_ml-error" class="error" hidden></p>
+            </div>
+          </div>
+          <div class="field">
+            <label for="ingredients">Ingredients</label>
+            <textarea id="ingredients" name="ingredients" rows="6" autocomplete="off" spellcheck="false" aria-required="true" aria-describedby="ingredients-help ingredients-error"></textarea>
+            <p id="ingredients-help" class="help">Paste the full list, separated by commas. <span id="ingredients-count"></span></p>
+            <p id="ingredients-error" class="error" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="part-price">
+        <h2 id="part-price">Your price</h2>
+        <div class="fields">
+          <fieldset id="brand_tier" class="field" role="radiogroup" aria-required="true" aria-describedby="brand_tier-help brand_tier-error">
+            <legend>Brand positioning</legend>
+            <p id="brand_tier-help" class="help">Your brand’s prices, compared with skincare brands at Sephora US</p>
+            <!--In the notebook, the brands are split into five equal groups from the lowest to the highest prices-->
+            <div class="tiers">
+              <label class="tier"><input type="radio" name="brand_tier" value="Budget"><b>Budget</b> <span>The lowest prices</span></label>
+              <label class="tier"><input type="radio" name="brand_tier" value="Affordable"><b>Affordable</b> <span>Below the middle</span></label>
+              <label class="tier"><input type="radio" name="brand_tier" value="Mid-range"><b>Mid-range</b> <span>In the middle</span></label>
+              <label class="tier"><input type="radio" name="brand_tier" value="Upper"><b>Upper</b> <span>Above the middle</span></label>
+              <label class="tier"><input type="radio" name="brand_tier" value="Luxury"><b>Luxury</b> <span>The highest prices</span></label>
+            </div>
+            <p id="brand_tier-error" class="error" hidden></p>
+          </fieldset>
+          <div class="field field-short">
+            <label for="planned_price_rm">Planned price in RM <span class="optional">(optional)</span></label>
+            <input id="planned_price_rm" name="planned_price_rm" type="text" inputmode="decimal" autocomplete="off" aria-describedby="planned_price_rm-error">
+            <p id="planned_price_rm-error" class="error" hidden></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="part" aria-labelledby="part-claims">
+        <h2 id="part-claims">Your claims <span class="optional">(optional)</span></h2>
+        <div class="fields">
+          <p id="claims-help" class="help">Write one claim in each box, for example: Reduces dark spots. You can add 5 at most.</p>
+          <ol id="claims" class="claim-boxes"></ol>
+          <button id="add-claim" class="button button-quiet" type="button">Add a claim</button>
+        </div>
+      </section>
+
+      <div class="form-end">
+        <!--js/check.js turns the button on when it is ready-->
+        <button id="send" class="button" type="submit" disabled>Check this product</button>
+        <p id="form-message" class="help" role="status">A full check takes 1 to 3 minutes.</p>
+      </div>
+    </form>
+
+
+    <!--2. While waiting. The drawing is a still picture for people who prefer less motion-->
+    <section id="waiting" class="sheet waiting" hidden>
+      <svg class="drop-scene" viewBox="0 0 280 230" aria-hidden="true">
+        <defs>
+          <radialGradient id="pool"><stop offset="0" stop-color="#EFD3D3"/><stop offset="0.65" stop-color="#F6E6E4"/><stop offset="1" stop-color="#FFFCFB"/></radialGradient>
+          <linearGradient id="glass-colour"><stop offset="0" stop-color="#EBD9DA"/><stop offset="0.3" stop-color="#FFFFFF"/><stop offset="0.75" stop-color="#F7ECEB"/><stop offset="1" stop-color="#DDBFC0"/></linearGradient>
+          <linearGradient id="serum-colour"><stop offset="0" stop-color="#CF8389"/><stop offset="0.45" stop-color="#EDBDBE"/><stop offset="1" stop-color="#D68F94"/></linearGradient>
+        </defs>
+        <ellipse cx="140" cy="186" rx="138" ry="40" fill="url(#pool)"/>
+        <g class="rings"><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/><ellipse cx="140" cy="186" rx="100" ry="25"/></g>
+        <path fill="url(#glass-colour)" stroke="#D3B4B3" stroke-width="1.5" d="M122 -4V26C122 42 133 46 133 62V78a7 7 0 0 0 14 0V62C147 46 158 42 158 26V-4Z"/>
+        <path fill="url(#serum-colour)" d="M127 -4V25C127 40 136.5 45 136.5 62V79h7V62C143.5 45 153 40 153 25V-4Z"/>
+        <path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity="0.9" d="M129.5 2V24"/>
+        <g class="falling-drop">
+          <path fill="url(#serum-colour)" d="M140 78C142 88 151 94 151 104a11 11 0 0 1-22 0C129 94 138 88 140 78Z"/>
+          <ellipse cx="135.5" cy="102" rx="2.3" ry="4.2" fill="#fff" opacity="0.85"/>
+        </g>
+      </svg>
+      <div role="status">
+        <h2 id="waiting-title" tabindex="-1">Please wait</h2>
+        <p><span id="waiting-text">Checking your claims against Malaysian rules.</span> This can take 1 to 3 minutes.</p>
+        <p class="help">Keep this page open. Your form stays as it is.</p>
+      </div>
+      <p class="help time" aria-hidden="true">Time: <span id="waiting-time">0:00</span></p>
+    </section>
+
+
+    <!--3. Messages when something goes wrong. The words are in js/check.js-->
+    <div id="problems" class="problems" hidden></div>
+
+
+    <!--4. The result. js/result.js puts the data into the empty places-->
+    <article id="result" hidden>
+      <div class="sheet result">
+        <p id="sample-note" class="sample-note" hidden><strong>Example result.</strong> This page is not connected to the AI yet. It always shows this test serum, also when you enter another product.</p>
+        <header class="result-head">
+          <h2 id="result-title" tabindex="-1"></h2>
+          <dl class="facts">
+            <div><dt>Size</dt><dd id="fact-size"></dd></div>
+            <div><dt>Product type</dt><dd id="fact-type"></dd></div>
+            <div><dt>Brand positioning</dt><dd id="fact-tier"></dd></div>
+          </dl>
+        </header>
+
+        <section class="block" aria-labelledby="price-title">
+          <div class="price-head">
+            <div>
+              <h3 id="price-title" class="label">Predicted price range</h3>
+              <p id="range" class="range"></p>
+              <p id="range-usd" class="usd"></p>
+            </div>
+            <p id="position" class="position"></p>
+          </div>
+          <div id="tube" class="tube" role="img">
+            <div class="tube-thread"></div>
+            <div class="tube-back"></div>
+            <div class="tube-carrier"><span class="tube-pearl"></span></div>
+            <div class="tube-front"></div>
+            <span class="tube-low"></span>
+            <span class="tube-high"></span>
+            <span class="tube-price"><b></b> planned price</span>
+          </div>
+          <p id="price-words" class="price-words"></p>
+          <p id="price-help" class="price-note help"></p>
+        </section>
+
+        <section class="block" aria-labelledby="why-title">
+          <h3 id="why-title">Why this price</h3>
+          <p class="help">Compared with a typical product of <span id="typical"></span>. The reasons show patterns in the data. They don’t prove what customers will pay.</p>
+          <p class="sides" aria-hidden="true"><span>Lower price</span><span>Higher price</span></p>
+          <ul id="reasons" class="reasons"></ul>
+        </section>
+
+        <section class="block" aria-labelledby="claims-title">
+          <h3 id="claims-title">Your claims</h3>
+          <p id="no-claims" hidden>You gave no claims, so Fairmula only checked the price.</p>
+          <div id="claims-result">
+            <!--The roles keep it a table for screen readers, also when the CSS shows it as cards on a phone-->
+            <table class="claims-table" role="table" aria-labelledby="claims-title">
+              <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Claim</th><th role="columnheader" scope="col">Verdict</th><th role="columnheader" scope="col">Rule</th><th role="columnheader" scope="col">Safer wording</th></tr></thead>
+              <tbody id="claim-rows" role="rowgroup"></tbody>
+            </table>
+            <h4 class="label">What the verdicts mean</h4>
+            <dl class="meanings">
+              <div><dt class="verdict verdict-yes">Allowed</dt><dd>The rules allow this kind of claim.</dd></div>
+              <div><dt class="verdict verdict-proof">Needs proof</dt><dd>Use it only if you have evidence for it.</dd></div>
+              <div><dt class="verdict verdict-no">Not allowed</dt><dd>Don’t use it. Use safer wording.</dd></div>
+              <div><dt class="verdict verdict-unclear">Unclear</dt><dd>The rules we found don’t cover it. Ask NPRA.</dd></div>
+            </dl>
+          </div>
+        </section>
+
+        <section class="block" aria-labelledby="save-title">
+          <h3 id="save-title">Save this result</h3>
+          <button id="download" class="button" type="button">Download PDF brief</button>
+          <p id="download-message" class="help" role="status"></p>
+          <details class="how-checked">
+            <summary>How Fairmula checked this</summary>
+            <ol id="steps"></ol>
+            <p class="help">The AI agent chooses the steps. The numbers come from the price model, not from the AI.</p>
+          </details>
+          <p class="disclaimer"><strong>Guidance only, not legal or financial advice.</strong> Prices are US benchmark prices (Sephora, 2023) converted to RM, not Malaysian market prices. Check the final wording with NPRA or an expert before you advertise.</p>
+        </section>
+      </div>
+
+      <!--5. The small chat, see js/chat.js-->
+      <section class="sheet chat" aria-labelledby="chat-title">
+        <h2 id="chat-title">Ask a question about this result</h2>
+        <div id="examples" class="examples" role="group" aria-label="Example questions"></div>
+        <ol id="messages" class="messages" role="log" aria-label="Your questions and the answers"></ol>
+        <form id="chat-form" novalidate>
+          <div class="field">
+            <label for="chat-text">Your question</label>
+            <div class="chat-line">
+              <input id="chat-text" type="text" autocomplete="off" aria-describedby="chat-error">
+              <button id="chat-send" class="button" type="submit">Send</button>
+            </div>
+            <p id="chat-error" class="error" role="alert" hidden></p>
+          </div>
+        </form>
+      </section>
+    </article>
+  </main>
+
+
+  <!--The disclaimer. Always visible, also before the first check-->
+  <footer class="foot sheet">
+    <p class="brand">Fairmula</p>
+    <div>
+      <p><strong>Guidance only, not legal or financial advice.</strong> Prices are US benchmark prices (Sephora, 2023) converted to RM, not Malaysian market prices.</p>
+      <p>Price data: Sephora Products and Skincare Reviews by Nady Inky, Kaggle, CC BY 4.0. Rules: NPRA and ASA Malaysia documents.</p>
+    </div>
+  </footer>
+
+
+  <!--Empty pieces of the page. The scripts copy them and fill in the text-->
+  <template id="claim-box">
+    <li class="field">
+      <label></label>
+      <div class="claim-line">
+        <input name="claim" type="text" autocomplete="off" aria-describedby="claims-help">
+        <button class="button button-quiet" type="button">Remove</button>
+      </div>
+    </li>
+  </template>
+  <template id="reason-row">
+    <li class="reason"><span class="reason-name"></span><span class="reason-chart"><span class="reason-bar"></span><span class="reason-value"></span></span></li>
+  </template>
+  <template id="claim-row">
+    <tr role="row"><th role="rowheader" scope="row" data-label="Claim"></th><td role="cell" data-label="Verdict"><span class="verdict"></span></td><td role="cell" data-label="Rule"></td><td role="cell" data-label="Safer wording"></td></tr>
+  </template>
+  <template id="problem">
+    <section class="sheet problem">
+      <h2 tabindex="-1"></h2>
+      <p class="problem-text"></p>
+      <div class="problem-answer" hidden></div>
+      <p class="problem-details help" hidden></p>
+      <div class="problem-actions"><button class="button" type="button"></button><p class="help" role="status"></p></div>
+    </section>
+  </template>
+</body>
+</html>

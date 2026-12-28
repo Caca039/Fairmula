@@ -1,6 +1,8 @@
 //Moves two pearls. In "How it works" a pearl travels along the pink line when the page scrolls.
 //In "Real result" a pearl slides through the glass tube once.
 //Without this file the line is full and the price pearl is in its final place, so the page still makes sense.
+import { slidePearl } from "./tube.js";
+
 const lessMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 
@@ -58,17 +60,4 @@ lessMotion.addEventListener("change", update);
 
 /*---------- The price pearl ----------*/
 
-if (!lessMotion.matches) {
-  const watcher = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      entry.target.classList.remove("is-waiting");   //the CSS moves the pearl
-      watcher.unobserve(entry.target);
-    }
-  }, { rootMargin: "0px -25% -25% 0px" });
-
-  for (const carrier of document.querySelectorAll(".tube-carrier")) {
-    carrier.classList.add("is-waiting");             //wait on the left
-    watcher.observe(carrier);
-  }
-}
+for (const carrier of document.querySelectorAll(".tube-carrier")) slidePearl(carrier);

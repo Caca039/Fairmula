@@ -4,6 +4,7 @@
 //Still pictures and still colours are always in the page. The moving ones are only added when they will run well.
 
 import { makeFloatingTitle } from "./title.js";
+import { isWeakDevice } from "./device.js";
 
 const hero = document.querySelector(".hero");
 const title = hero.querySelector("h1");
@@ -33,14 +34,6 @@ let lastAverage = Infinity;
 let limit = 26;            //milliseconds for one picture. 26 = about 40 pictures a second
 const TOO_SLOW = isPhone ? 40 : 60;   //a laptop with a low battery needs about 50, and the slow drop still looks fine
 
-
-function isWeakDevice() {
-  const savesData = navigator.connection?.saveData;
-  const littleMemory = navigator.deviceMemory < 3;
-  //iPhones hide their real number of cores. So this rule is only for browsers that also tell us the memory
-  const fewCores = "deviceMemory" in navigator && navigator.hardwareConcurrency < 4;
-  return savesData || littleMemory || fewCores;
-}
 
 //Show one still drop with its ripples, and still colours behind the page.
 //The HTML has them for people who prefer less motion. Here we allow them for everybody
