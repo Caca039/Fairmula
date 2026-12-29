@@ -1,5 +1,5 @@
 //The "Check a product" page: reads the form, finds mistakes, and starts one check.
-//A check has two parts. They start together: /predict gives the price at once, /ask checks the claims in 1 to 3 minutes.
+//A check has two parts. First /predict gives the price. Only if it accepts the product, /ask checks the claims in 1 to 3 minutes.
 import { askForBrief, findCheck, predictPrice, writeQuestion } from "./api.js";
 import { showExamples, startChat } from "./chat.js";
 import { comparePdf, comparePrice, showClaims, showPdf, showPrice, showSteps } from "./result.js";
@@ -337,8 +337,6 @@ async function startCheck(product) {
   setBusy(true);
   setTitle("Checking…");
   find("problems").hidden = find("result").hidden = true;
-  const agent = askForBrief(product);       //starts now, and checkClaims waits for it
-  agent.catch(() => {});                    //checkClaims shows its problems
   let price;
   try {
     price = await predictPrice(product);
@@ -353,7 +351,8 @@ async function startCheck(product) {
     return goTo(find("problems").querySelector("h3"));
   }
   find("result").hidden = false;
-  const claims = checkClaims(product, price, agent);
+  //The price is accepted, so now the AI can start. A refused product never uses the free quota
+  const claims = checkClaims(product, price, askForBrief(product));
   goTo(find("result-title"));
   await claims;
 }

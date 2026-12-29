@@ -6,7 +6,7 @@ import { slidePearl } from "./tube.js";
 const find = (id) => document.getElementById(id);
 const write = (id, text) => { find(id).textContent = text; };
 
-const VERDICTS = { "Allowed": "verdict-yes", "Needs proof": "verdict-proof", "Not allowed": "verdict-no", "Unclear": "verdict-unclear" };
+export const VERDICTS = { "Allowed": "verdict-yes", "Needs proof": "verdict-proof", "Not allowed": "verdict-no", "Unclear": "verdict-unclear" };
 //The backend sends "-" if there is no safer wording. Then we say what to do
 const WITHOUT_SAFER_WORDING = {
   "Allowed": "Not needed. You can keep this wording.",

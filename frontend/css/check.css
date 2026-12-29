@@ -1,4 +1,4 @@
-/*Only for the "Check a product" page. This is a working tool: solid light panels and nothing that moves behind the text*/
+/*For the "Check a product" page and the History page. These are working tools: solid light panels and nothing that moves behind the text*/
 
 /*Still colours of the water, for devices without the moving background*/
 body { background: linear-gradient(var(--pink), var(--pale-rose) 16rem, var(--pearl-white) 34rem, var(--ice-blue) 60rem, var(--deep-blue)); }

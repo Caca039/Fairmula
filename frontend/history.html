@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>History | Fairmula</title>
+  <meta name="description" content="Your saved product checks: price range, claims with their verdicts, and the PDF brief.">
+  <meta name="theme-color" content="#D9DEE6">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/marcellus.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin>
+  <!--?v=10 is a version number. Make it higher when a file changes, so browsers don't use an old saved copy-->
+  <link rel="stylesheet" href="css/base.css?v=7">
+  <link rel="stylesheet" href="css/check.css?v=10">
+  <link rel="stylesheet" href="css/history.css?v=10">
+  <!--This tells the browser which version of our files to use-->
+  <script type="importmap">
+    { "imports": {
+      "./js/api.js": "./js/api.js?v=10",
+      "./js/result.js": "./js/result.js?v=10",
+      "./js/text.js": "./js/text.js?v=7",
+      "./js/tube.js": "./js/tube.js?v=7"
+    } }
+  </script>
+  <script type="module" src="js/menu.js"></script>
+  <script type="module" src="js/history.js?v=10"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="menu glass">
+    <a class="brand" href="index.html">Fairmula</a>
+    <button class="menu-button" type="button" aria-expanded="false" aria-controls="menu-links">Menu</button>
+    <nav id="menu-links" class="menu-links" aria-label="Main menu">
+      <a href="index.html#how">How it works</a>
+      <a href="index.html#example">Real result</a>
+      <a href="index.html#limits">Limits</a>
+      <a href="history.html" aria-current="page">History</a>
+      <a class="button button-small" href="check.html">Check a product</a>
+    </nav>
+  </header>
+
+  <main id="main" class="check">
+    <div class="intro">
+      <h1>History</h1>
+      <p>Fairmula saves a check when its PDF brief is ready. You can find it here again.</p>
+    </div>
+    <noscript><p class="sheet">This page needs JavaScript. Please turn it on in your browser.</p></noscript>
+
+    <p id="test-note" class="sheet test-note" hidden>This is a test link. It shows how the page looks, not your real data.</p>
+
+
+    <!--1. The saved checks. Under the search box stands one of these: loading, the list, an empty state or a problem-->
+    <section class="sheet" aria-labelledby="list-title">
+      <h2 id="list-title" class="history-title" tabindex="-1">Saved checks</h2>
+      <form id="search" class="search field" role="search" novalidate>
+        <label for="search-name">Search by product name</label>
+        <div class="search-line">
+          <input id="search-name" type="text" autocomplete="off" enterkeyhint="search">
+          <button id="search-send" class="button" type="submit">Search</button>
+          <button id="show-all" class="button button-quiet" type="button" hidden>Show all checks</button>
+        </div>
+      </form>
+      <p id="list-status" class="help" role="status"></p>
+
+      <!--Loading: grey places that stand still-->
+      <div id="loading" class="places" aria-hidden="true" hidden>
+        <div class="saved"><span></span><div><span></span><span></span><span></span></div></div>
+        <div class="saved"><span></span><div><span></span><span></span><span></span></div></div>
+      </div>
+
+      <div id="empty" class="empty" hidden>
+        <h3>No saved checks yet</h3>
+        <p>Check your first product. Then its price range, claims and PDF brief stand here.</p>
+        <a class="button" href="check.html">Check a product</a>
+      </div>
+
+      <div id="no-match" class="empty" hidden>
+        <h3>No product found</h3>
+        <p>Check the spelling, or search for a shorter part of the name.</p>
+      </div>
+
+      <div id="problem" class="problem history-problem" role="alert" hidden>
+        <h3></h3>
+        <p class="problem-text"></p>
+        <button class="button" type="button">Try again</button>
+      </div>
+
+      <ol id="list" class="saved-list"></ol>
+    </section>
+
+
+    <!--2. The price model. The numbers come from /model-info-->
+    <section class="sheet" aria-labelledby="model-title">
+      <h2 id="model-title" class="history-title">About the price model</h2>
+      <p id="model-status" class="help" role="status"></p>
+      <dl id="model" class="model" hidden>
+        <div>
+          <dt>Model</dt>
+          <dd><b id="model-name"></b>It builds many small decision trees, one after another. Each new tree corrects mistakes of the trees before it. Together they give the price.</dd>
+        </div>
+        <div>
+          <dt>Test R²</dt>
+          <dd><b id="model-r2"></b>This is the score on products that the model never saw while it was learning. 1 is perfect. 0 is as good as always guessing one average price. This score means that the model explains about <span id="model-r2-percent"></span> of the price differences, measured on a log scale.</dd>
+        </div>
+        <div>
+          <dt>Typical error</dt>
+          <dd><b id="model-error"></b>This is how far a predicted price usually is from the real price. So Fairmula shows a range and not one exact price. The real price can also be outside the range.</dd>
+        </div>
+        <div>
+          <dt>Number of features</dt>
+          <dd><b id="model-features"></b>A feature is one fact about the product that the model looks at. Most features say if a common ingredient is in the list. The others are, for example, the size, the product type and the brand positioning.</dd>
+        </div>
+      </dl>
+    </section>
+  </main>
+
+
+  <footer class="foot sheet">
+    <p class="brand">Fairmula</p>
+    <div>
+      <p><strong>Guidance only, not legal or financial advice.</strong> Prices are US benchmark prices (Sephora, 2023) converted to RM, not Malaysian market prices.</p>
+      <p>Price data: Sephora Products and Skincare Reviews by Nady Inky, Kaggle, CC BY 4.0. Rules: NPRA and ASA Malaysia documents.</p>
+    </div>
+  </footer>
+
+
+  <!--Empty pieces of the page. js/history.js copies them and fills in the text-->
+  <template id="saved-check">
+    <li class="saved">
+      <p class="saved-date"><time></time><span></span></p>
+      <div class="saved-body">
+        <h3></h3>
+        <dl class="facts">
+          <div><dt>Predicted price range</dt><dd class="saved-range"></dd></div>
+          <div><dt>Planned price</dt><dd class="saved-price"></dd></div>
+        </dl>
+        <ul class="saved-claims" aria-label="Claims and verdicts"></ul>
+        <div class="saved-pdf">
+          <button class="button button-quiet" type="button">Download PDF brief</button>
+          <p class="help" role="status"></p>
+        </div>
+      </div>
+    </li>
+  </template>
+  <template id="saved-claim">
+    <li><span class="saved-claim"></span> <span class="verdict"></span></li>
+  </template>
+</body>
+</html>

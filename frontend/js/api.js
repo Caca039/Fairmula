@@ -5,7 +5,7 @@ const API_ADDRESS = "http://127.0.0.1:8000";
 
 const LONGEST_WAIT = 5 * 60 * 1000;     //milliseconds. A check takes 1 to 3 minutes, so after 5 something is wrong
 
-//One kind of error for the whole page. check.js has a message for every type:
+//One kind of error for all pages. check.js and history.js have a message for every type:
 //"input" = the backend didn't accept the answers, "busy" = the AI service, "offline" = no connection,
 //"database" = MongoDB is off, "unsaved" = the check is not in the database, "missing" = the PDF is gone, "broken" = something else
 export class ApiError extends Error {
@@ -62,12 +62,22 @@ export async function ask(text, history = []) {
   return (await call("/ask", { text, history })).json();
 }
 
+//The saved checks, newest first. The backend sends 20 at most. An empty name gives all products
+export async function getChecks(productName = "") {
+  return (await call(`/history?product_name=${encodeURIComponent(productName)}`)).json();
+}
+
 //The saved check that belongs to one PDF brief. The verdicts come from here, never from the text of the AI
 export async function findCheck(briefFile) {
-  const checks = await (await call("/history")).json();
+  const checks = await getChecks();
   const check = checks.find((item) => item.brief_file === briefFile);
   if (!check) throw new ApiError("unsaved");
   return check;
+}
+
+//The numbers about the price model
+export async function getModelInfo() {
+  return (await call("/model-info")).json();
 }
 
 //Gives the PDF as a file
