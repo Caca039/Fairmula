@@ -20,6 +20,15 @@ sentence-transformers-haystack==2.2.0
 transformers==5.27.1
 torch==2.15.0
 
+#My code doesn't import these. The packages above need them, so they get the same versions as on my computer
+#google-genai talks to Gemini. google-auth, httpx2 and httpcore2 help it to send the requests
+google-genai==3.9.0
+google-auth==2.63.5
+httpx2==2.18.1
+httpcore2==2.18.1
+#huggingface_hub finds and opens the embedding model for the rule search
+huggingface_hub==2.7.0
+
 #Database and PDF brief
 pymongo==4.20.3
 reportlab==5.2.0
