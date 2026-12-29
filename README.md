@@ -4,16 +4,25 @@ Fairmula is a web app that helps skincare sellers in Malaysia set a fair price a
 
 ## Screenshots
 
-*Screenshots will be added here.*
+**Home page**
 
-<!--
-Save the pictures in a folder named "screenshots", then remove this comment.
+![Home page with a serum bottle and the text "Price it fairly. Say it safely."](screenshot/home.png)
 
-![Home page](screenshots/home.png)
-![Check a product](screenshots/check.png)
-![Result with price range and claims](screenshots/result.png)
-![History](screenshots/history.png)
--->
+**Check a product: the form**
+
+![Form with product name, type, size, ingredients, brand positioning, planned price and claims](screenshot/check.png)
+
+**Result: price range and main reasons**
+
+![Predicted price range from RM113.82 to RM196.09, with the planned price and three main reasons](screenshot/result.png)
+
+**Result: claims and PDF brief**
+
+![Table with a verdict, a rule and safer wording for each claim, and a button to download the PDF brief](screenshot/claims.png)
+
+**History**
+
+![History page with one saved check and its verdicts](screenshot/history.png)
 
 ## Run it with Docker
 
