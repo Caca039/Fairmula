@@ -28,6 +28,13 @@ httpx2==2.18.1
 httpcore2==2.18.1
 #huggingface_hub finds and opens the embedding model for the rule search
 huggingface_hub==2.7.0
+#sentence-transformers and tokenizers turn text into numbers, and chromadb opens the chroma_db folder
+sentence-transformers==6.3.0
+tokenizers==0.23.3
+chromadb==1.5.9
+#scipy and numba do the calculations for scikit-learn and shap
+scipy==1.17.1
+numba==0.68.1
 
 #Database and PDF brief
 pymongo==4.20.3
