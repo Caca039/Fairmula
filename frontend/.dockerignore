@@ -1,0 +1,20 @@
+#Files that must not go into the frontend image
+
+#Secrets
+.env
+.env.*
+
+#Tests, caches and notebooks
+test_*
+__pycache__/
+.cache/
+.ipynb_checkpoints/
+*.ipynb
+
+#PDF briefs
+briefs/
+
+#Files for Docker and Git
+Dockerfile
+.dockerignore
+.gitkeep

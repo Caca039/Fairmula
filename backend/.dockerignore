@@ -1,0 +1,27 @@
+#Files that must not go into the backend image
+
+#Secrets
+.env
+.env.*
+
+#PDF briefs of sellers. They are kept in a Docker volume
+briefs/
+
+#Tests, and scripts that the running app doesn't use
+test_*.py
+check_*.py
+build_index.py
+
+#Caches and notebooks
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+*.ipynb
+
+#Files for Docker and Git
+Dockerfile
+.dockerignore
+.gitkeep
+
+#chroma_db is NOT in this list on purpose. It is not on GitHub, and the backend needs it
