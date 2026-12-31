@@ -92,9 +92,11 @@ The model learned from 1,404 skincare products and was tested on 351 other produ
 | Measure | Result | Meaning |
 |---|---|---|
 | Test R² | 0.736 | The model explains about 74% of the differences in log price between products it had not seen. A perfect score is 1. |
-| Cross-validation R² | 0.747 | The average score of five tests on different parts of the training data. It is close to the test score, so the result is stable. |
+| Cross-validation R² | 0.747 | The average score of five tests on different parts of the training data. It is close to the test score. |
 | Mean absolute error | USD 15.21 | On average, a predicted price is USD 15.21 away from the real price. |
 | Typical error | 31.3% | The average error as a percentage. Fairmula uses it to calculate the price range. |
+
+The cross-validation score (0.747) is a little too high, because the brand groups were made with the prices of all training products. When the groups are made again inside each fold, the score is 0.723. The test R² (0.736) is not affected, so it is the main result.
 
 Log price is the logarithm of the price. The model learns from it because a few luxury products are very expensive, and the logarithm makes their effect smaller. Both R² scores are calculated on log price, not on the price in USD. The first three numbers are saved in [backend/model_info.json](backend/model_info.json), and the typical error is calculated from `mae_log` in the same file. The training steps are in [notebooks/02_model.ipynb](notebooks/02_model.ipynb).
 
